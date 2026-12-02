@@ -95,19 +95,11 @@ jobs:
           ssh staging 'sudo rm -f /etc/nginx/sites-enabled/default;'
       
       - name: Setup postgres config
-        # The repo config is written for 18/main; rewrite its paths for whichever
-        # major version the running main cluster is on (blue and green can differ).
         run: |
-          ssh staging 'bash -s' <<'EOF'
-          set -euo pipefail
-          PGV=$(pg_lsclusters -h | awk '$2=="main" && $4=="online" {print $1}' | sort -n | tail -1)
-          if [ -z "$PGV" ]; then echo "Error: no online main postgres cluster found"; exit 1; fi
-          echo "Configuring postgres $PGV/main"
-          sed "s#/18/main#/$PGV/main#g; s#18-main#$PGV-main#g; s#'18/main'#'$PGV/main'#g" Vermilion/postgres/postgresql.conf | sudo tee /etc/postgresql/$PGV/main/postgresql.conf > /dev/null
-          sudo cp Vermilion/postgres/pg_hba.conf /etc/postgresql/$PGV/main/pg_hba.conf
+          ssh staging 'sudo cp Vermilion/postgres/postgresql.conf /etc/postgresql/19/main/postgresql.conf;'
+          ssh staging 'sudo cp Vermilion/postgres/pg_hba.conf /etc/postgresql/19/main/pg_hba.conf;'
           #                                      TYPE DB  USER    ADDRESS                          METHOD
-          echo -e "\nhost all all ${{ vars.ALTERNATE_SERVER_HOST }}/32 scram-sha-256" | sudo tee -a /etc/postgresql/$PGV/main/pg_hba.conf > /dev/null
-          EOF
+          ssh staging 'sudo bash -c "echo -e \"\nhost all all ${{ vars.ALTERNATE_SERVER_HOST }}/32 scram-sha-256\" >> /etc/postgresql/19/main/pg_hba.conf";'
 
       - name: Setup chromium sandbox config
         run: |
