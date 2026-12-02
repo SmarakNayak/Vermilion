@@ -35,11 +35,11 @@ jobs:
           SSH_HOST: ${{ vars.SERVER_HOST }}    
       
       - name: Check out the new code from Github
-        run: ssh staging 'git -C Vermilion fetch && git -C Vermilion reset --hard origin/main || git clone git@github.com:SmarakNayak/Vermilion.git' # This pulls if directory exists, otherwise clones
+        run: ssh staging 'git -C Vermilion remote set-url origin https://github.com/SmarakNayak/Vermilion.git 2>/dev/null; git -C Vermilion fetch && git -C Vermilion reset --hard origin/main || git clone https://github.com/SmarakNayak/Vermilion.git' # This pulls if directory exists, otherwise clones
         
       - name: Get ord dependencies
         run: |
-          ssh staging 'git -C ord fetch && git -C ord pull origin vermilion || git clone git@github-ord:SmarakNayak/ord.git && git -C ord switch vermilion' #ord code
+          ssh staging 'git -C ord remote set-url origin https://github.com/SmarakNayak/ordpg.git 2>/dev/null; git -C ord fetch && git -C ord pull origin vermilion || git clone https://github.com/SmarakNayak/ordpg.git && git -C ord switch vermilion' #ord code
           ssh staging 'curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y' #rust
 
       #- name: Get off chain collection data

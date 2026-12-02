@@ -40,8 +40,8 @@ jobs:
 
       - name: Check out the new code from Github
         run: |
-          ssh staging 'git -C Vermilion fetch && git -C Vermilion reset --hard origin/main || git clone git@github.com:SmarakNayak/Vermilion.git'
-          ssh staging 'git -C Vermilion-Discover fetch && git -C Vermilion-Discover reset --hard origin/main || git clone git@github-discover:SmarakNayak/Vermilion-Discover.git'
+          ssh staging 'git -C Vermilion remote set-url origin https://github.com/SmarakNayak/Vermilion.git 2>/dev/null; git -C Vermilion fetch && git -C Vermilion reset --hard origin/main || git clone https://github.com/SmarakNayak/Vermilion.git'
+          ssh staging 'git -C Vermilion-Discover remote set-url origin https://github.com/SmarakNayak/Vermilion-Discover.git 2>/dev/null; git -C Vermilion-Discover fetch && git -C Vermilion-Discover reset --hard origin/main || git clone https://github.com/SmarakNayak/Vermilion-Discover.git'
         
       - name: Get python dependencies
         run: |

@@ -37,11 +37,12 @@ jobs:
       - name: Check out the new code from Github
         run: |
           ssh staging 'if [ -d "Vermilion" ]; then 
-            git -C Vermilion fetch && 
+            git -C Vermilion remote set-url origin https://github.com/SmarakNayak/Vermilion.git &&
+            git -C Vermilion fetch &&
             git -C Vermilion checkout ${{ github.ref_name }} && 
             git -C Vermilion reset --hard origin/${{ github.ref_name }}; 
           else 
-            git clone -b ${{ github.ref_name }} git@github.com:SmarakNayak/Vermilion.git; 
+            git clone -b ${{ github.ref_name }} https://github.com/SmarakNayak/Vermilion.git; 
           fi'
       
       - name: Setup nginx config
