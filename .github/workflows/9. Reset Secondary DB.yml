@@ -92,7 +92,7 @@ jobs:
           script: |
             set -e
             set -o pipefail
-            PGPASSWORD=${{secrets.MYSQL_PASS}} psql -U ${{ secrets.MYSQL_USER }} -d vermilion -h localhost -c "DROP SUBSCRIPTION IF EXISTS social_sub_to_${{needs.Check-Inputs.outputs.PRIMARY_SERVER_COLOR}};"
+            sudo --login -u postgres psql -d vermilion -c "DROP SUBSCRIPTION IF EXISTS social_sub_to_${{needs.Check-Inputs.outputs.PRIMARY_SERVER_COLOR}};"
             PGPASSWORD=${{secrets.MYSQL_PASS}} psql -U ${{ secrets.MYSQL_USER }} -d vermilion -h localhost -c "
               DO \$\$
               DECLARE
@@ -107,8 +107,8 @@ jobs:
                       EXECUTE 'TRUNCATE TABLE ' || 'social.' || quote_ident(table_name) || ' CASCADE';
                   END LOOP;
               END \$\$;"
-            PGPASSWORD=${{secrets.MYSQL_PASS}} psql -U ${{ secrets.MYSQL_USER }} -d vermilion -h localhost -c "
+            sudo --login -u postgres psql -d vermilion -c "
               CREATE SUBSCRIPTION social_sub_to_${{needs.Check-Inputs.outputs.PRIMARY_SERVER_COLOR}} 
               CONNECTION 'host=${{ vars.ALTERNATE_SERVER_HOST }} port=5432 user=${{ secrets.MYSQL_USER }} password=${{ secrets.MYSQL_PASS }} dbname=vermilion' 
               PUBLICATION social_pub_from_${{needs.Check-Inputs.outputs.PRIMARY_SERVER_COLOR}}
-              WITH (origin = none, copy_data = true);"
+              WITH (origin = none, copy_data = true, run_as_owner = true);"
