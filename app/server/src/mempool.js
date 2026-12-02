@@ -27,15 +27,19 @@ async function getTxStatus(txId, network='mainnet') {
         },
       });
 
-      let text = await response.text();    
-      if (text === 'Transaction not found') {
+      // mempool.space returns plain-text errors (404 "Transaction not found",
+      // 400 "Invalid hex hash"), so branch on status rather than message text
+      if (response.status === 404) {
         return 'not_found';
       }
-      if (text === 'Invalid hex string') {
+      if (response.status === 400) {
         return 'invalid';
       }
+      if (!response.ok) {
+        throw new Error(`mempool.space returned ${response.status}: ${(await response.text()).slice(0, 100)}`);
+      }
 
-      let json = JSON.parse(text);
+      let json = await response.json();
       if (json?.status?.confirmed === true) {
         return 'confirmed';
       }
