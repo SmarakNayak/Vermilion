@@ -1,14 +1,17 @@
 [Unit]
 Description=Inscription SSR Server
 After=network.target
+StartLimitIntervalSec=300
+StartLimitBurst=10
 
 [Service]
 Type=simple
 User=ubuntu
 WorkingDirectory=/home/ubuntu/Vermilion/app/server
 Environment=NODE_ENV=production
-ExecStart=/home/ubuntu/.bun/bin/bun run server.js
-Restart=on-failure
+ExecStart=/home/ubuntu/.bun/bin/bun run server.ts
+Restart=always
+RestartSec=10s
 
 [Install]
 WantedBy=multi-user.target

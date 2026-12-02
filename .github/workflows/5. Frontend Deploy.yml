@@ -70,7 +70,7 @@ jobs:
 
      
       - name: Configure Bun service
-        run: ssh staging 'sudo cp Vermilion/systemd/bun.service /etc/systemd/system/; sudo systemctl daemon-reload;'
+        run: ssh staging 'sudo cp Vermilion/systemd/bun.service /etc/systemd/system/; sudo systemctl daemon-reload; sudo systemctl enable bun.service;'
 
       - name: Set up static files
         run: ssh staging 'sudo rm -r /var/www/html/*; sudo cp -r ~/Vermilion/app/client/dist/. /var/www/html/; sudo cp -r ~/Vermilion/app/client/public/. /var/www/html/;'
