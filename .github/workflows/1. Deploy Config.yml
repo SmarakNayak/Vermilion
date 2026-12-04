@@ -92,6 +92,11 @@ jobs:
           #                                      TYPE DB  USER    ADDRESS                          METHOD
           ssh staging 'sudo bash -c "echo -e \"\nhost all all ${{ vars.ALTERNATE_SERVER_HOST }}/32 scram-sha-256\" >> /etc/postgresql/19/main/pg_hba.conf";'
 
+      - name: Setup kernel settings
+        run: |
+          ssh staging 'sudo cp Vermilion/Config/sysctl.conf /etc/sysctl.d/99-vermilion.conf;'
+          ssh staging 'sudo sysctl -p /etc/sysctl.d/99-vermilion.conf;'
+
       - name: Setup chromium sandbox config
         run: |
           ssh staging 'sudo cp Vermilion/Config/chrome-dev-builds /etc/apparmor.d/chrome-dev-builds;'
