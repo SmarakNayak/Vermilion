@@ -26,8 +26,9 @@ DECLARE
   moved bigint := 0;
   n int;
 BEGIN
+  DROP TABLE IF EXISTS dedupe_batch;
+  CREATE TEMP TABLE dedupe_batch (id varchar(80), image_sha256 char(64), content bytea) ON COMMIT DELETE ROWS;
   LOOP
-    CREATE TEMP TABLE IF NOT EXISTS dedupe_batch (id varchar(80), image_sha256 char(64), content bytea) ON COMMIT DELETE ROWS;
     INSERT INTO dedupe_batch
       SELECT id, encode(sha256(content), 'hex'), content
       FROM rendered_content
