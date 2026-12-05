@@ -22,9 +22,9 @@ if [ "$(cat "$STAMP" 2>/dev/null)" = "$PARADEDB_COMMIT" ]; then
   exit 0
 fi
 
-# pg_search needs pgvector's types; pgrx needs libclang and links with lld
+# pg_search needs pgvector's types and links OpenBLAS; pgrx needs libclang and links with lld
 # NEEDRESTART_MODE=l: list services needing a restart instead of restarting them (it restarted ordserver once)
-sudo NEEDRESTART_MODE=l apt-get -y install libclang-dev lld "postgresql-server-dev-$PG_MAJOR" "postgresql-$PG_MAJOR-pgvector"
+sudo NEEDRESTART_MODE=l apt-get -y install libclang-dev lld libopenblas-dev "postgresql-server-dev-$PG_MAJOR" "postgresql-$PG_MAJOR-pgvector"
 
 source "$HOME/.cargo/env"
 if [ "$(cargo pgrx --version 2>/dev/null)" != "cargo-pgrx $PGRX_VERSION" ]; then
