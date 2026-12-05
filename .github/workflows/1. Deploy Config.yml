@@ -85,6 +85,10 @@ jobs:
           ssh staging 'sudo cp Vermilion/nginx/nginx.conf /etc/nginx/nginx.conf;'
           ssh staging 'sudo rm -f /etc/nginx/sites-enabled/default;'
       
+      # Before the postgres config, which preloads pg_search: Postgres won't start if the library is missing
+      - name: Install pg_search
+        run: ssh staging 'bash Vermilion/Config/install_pg_search.sh'
+
       - name: Setup postgres config
         run: |
           ssh staging 'sudo cp Vermilion/postgres/postgresql.conf /etc/postgresql/19/main/postgresql.conf;'
@@ -110,8 +114,10 @@ jobs:
           ssh staging 'sudo --login -u postgres psql -d vermilion -c "alter user ${{secrets.MYSQL_USER}} with encrypted password '"'"'${{secrets.MYSQL_PASS}}'"'"'"';
           ssh staging 'sudo --login -u postgres psql -d vermilion -c "grant all privileges on database vermilion to ${{secrets.MYSQL_USER}}"';
           ssh staging 'sudo --login -u postgres psql -d vermilion -c "GRANT ALL ON SCHEMA public TO ${{secrets.MYSQL_USER}}"';
-          # pg_search (built by "3. Ord Deploy") is not a trusted extension, so a superuser creates it
-          ssh staging 'sudo --login -u postgres psql -d vermilion -c "CREATE EXTENSION IF NOT EXISTS pg_search"';
+          # pg_search is not a trusted extension, so a superuser creates it. It needs the library preloaded,
+          # which only happens on a Postgres restart after the config above; until then this is skipped and
+          # ord runs without the search index. Rerun this workflow after the restart.
+          ssh staging 'sudo --login -u postgres psql -d vermilion -c "CREATE EXTENSION IF NOT EXISTS pg_search" || echo "pg_search not loaded yet: restart postgres and rerun"';
 
       - name: Setup cronjobs
         run: |

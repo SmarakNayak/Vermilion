@@ -47,9 +47,6 @@ jobs:
               
       - name: Install ord
         run: ssh staging 'source /home/ubuntu/.cargo/env; cd ord; cargo build --release' #install
-
-      - name: Install pg_search
-        run: ssh staging 'bash Vermilion/Config/install_pg_search.sh'
           
       - name: Set up systemd services
         run: ssh staging 'sudo cp Vermilion/systemd/ordserver.service /etc/systemd/system/ordserver.service; sudo systemctl daemon-reload;'    

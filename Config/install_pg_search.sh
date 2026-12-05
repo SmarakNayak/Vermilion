@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds ParadeDB's pg_search (BM25 full-text search) from source for PostgreSQL 19 and
-# installs it into the system Postgres. Run as the ubuntu user (needs passwordless sudo).
+# installs it into the system Postgres. Run as the ubuntu user (needs passwordless sudo);
+# "1. Deploy Config" runs it before installing the Postgres config that preloads it.
 #
 # ParadeDB has no PG19 release yet (paradedb/paradedb#5405), so this builds a pinned commit
 # of main. Once PG19 packages ship, replace this with the release package.
@@ -26,6 +27,10 @@ fi
 # NEEDRESTART_MODE=l: list services needing a restart instead of restarting them (it restarted ordserver once)
 sudo NEEDRESTART_MODE=l apt-get -y install libclang-dev lld libopenblas-dev "postgresql-server-dev-$PG_MAJOR" "postgresql-$PG_MAJOR-pgvector"
 
+# Deploy Config runs this before Ord Deploy installs Rust
+if [ ! -f "$HOME/.cargo/env" ]; then
+  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+fi
 source "$HOME/.cargo/env"
 if [ "$(cargo pgrx --version 2>/dev/null)" != "cargo-pgrx $PGRX_VERSION" ]; then
   cargo install --locked cargo-pgrx --version "$PGRX_VERSION"
