@@ -2,6 +2,10 @@ import { parse } from 'yaml';
 import { SQL } from 'bun';
 //import postgres from 'postgres';
 
+function hashImage(content) {
+  return new Bun.CryptoHasher('sha256').update(content).digest('hex');
+}
+
 const configFile = Bun.file(`${process.env.HOME}/ord.yaml`);
 const config = parse(await configFile.text());
 
@@ -34,6 +38,17 @@ const db = {
           content_type TEXT,
           render_status TEXT
         );
+      `;
+      // Each distinct screenshot is stored once in rendered_images. rendered_content rows point
+      // at it by hash; their own content column is only set on rows written before this change.
+      await this.sql`
+        CREATE TABLE IF NOT EXISTS rendered_images (
+          image_sha256 CHAR(64) PRIMARY KEY,
+          content BYTEA NOT NULL
+        );
+      `;
+      await this.sql`
+        ALTER TABLE rendered_content ADD COLUMN IF NOT EXISTS image_sha256 CHAR(64);
       `;
       await this.sql`
         CREATE SCHEMA IF NOT EXISTS social;
@@ -206,13 +221,20 @@ const db = {
     }
   },
 
-  async bulkInsertBun(renderedContent) {    
-    try {      
-      await this.sql`INSERT INTO rendered_content ${this.sql(renderedContent)} ON CONFLICT (id) DO UPDATE
-        SET sequence_number = EXCLUDED.sequence_number,
-            content = EXCLUDED.content,
-            content_type = EXCLUDED.content_type,
-            render_status = EXCLUDED.render_status;`;
+  async bulkInsertBun(renderedContent) {
+    try {
+      const rows = renderedContent.map(({ content, ...row }) => ({ ...row, image_sha256: hashImage(content) }));
+      const images = [...new Map(renderedContent.map(({ content }) => [hashImage(content), content])).entries()]
+        .map(([image_sha256, content]) => ({ image_sha256, content }));
+      await this.sql.begin(async tx => {
+        await tx`INSERT INTO rendered_images ${tx(images)} ON CONFLICT (image_sha256) DO NOTHING`;
+        await tx`INSERT INTO rendered_content ${tx(rows)} ON CONFLICT (id) DO UPDATE
+          SET sequence_number = EXCLUDED.sequence_number,
+              content = NULL,
+              image_sha256 = EXCLUDED.image_sha256,
+              content_type = EXCLUDED.content_type,
+              render_status = EXCLUDED.render_status;`;
+      });
     } catch (err) {
       throw new Error('Error during insert: ', { cause: err });
     }
@@ -221,19 +243,28 @@ const db = {
   async safeInsertRenderedContent(renderedContent) {
     try {
       const { id, content, content_type, render_status } = renderedContent;
-      const [row] = await this.sql`SELECT sequence_number FROM ordinals WHERE id = ${id}`;
-      const sequence_number = row.sequence_number;
-      // only insert if sequence_number is less than the current max - this stops the indexer from breaking
-      await this.sql`
-        INSERT INTO rendered_content (id, sequence_number, content, content_type, render_status)
-        SELECT ${id}, ${sequence_number}, ${content}, ${content_type}, ${render_status}
-        WHERE ${sequence_number} < (SELECT MAX(rc.sequence_number) FROM rendered_content rc)
-        ON CONFLICT (id) DO UPDATE
-        SET sequence_number = EXCLUDED.sequence_number,
-            content = EXCLUDED.content,
-            content_type = EXCLUDED.content_type,
-            render_status = EXCLUDED.render_status;
-      `;
+      const image_sha256 = hashImage(content);
+      await this.sql.begin(async tx => {
+        const [row] = await tx`SELECT sequence_number FROM ordinals WHERE id = ${id}`;
+        const sequence_number = row.sequence_number;
+        // only insert if sequence_number is less than the current max - this stops the indexer from breaking
+        const [check] = await tx`
+          SELECT ${sequence_number}::bigint < (SELECT MAX(rc.sequence_number) FROM rendered_content rc) AS ok`;
+        if (!check?.ok) return;
+        await tx`
+          INSERT INTO rendered_images (image_sha256, content) VALUES (${image_sha256}, ${content})
+          ON CONFLICT (image_sha256) DO NOTHING`;
+        await tx`
+          INSERT INTO rendered_content (id, sequence_number, content_type, render_status, image_sha256)
+          VALUES (${id}, ${sequence_number}, ${content_type}, ${render_status}, ${image_sha256})
+          ON CONFLICT (id) DO UPDATE
+          SET sequence_number = EXCLUDED.sequence_number,
+              content = NULL,
+              image_sha256 = EXCLUDED.image_sha256,
+              content_type = EXCLUDED.content_type,
+              render_status = EXCLUDED.render_status;
+        `;
+      });
     } catch (err) {
       throw new Error('Error during insert: ', { cause: err });
     }
@@ -259,7 +290,12 @@ const db = {
   },
 
   async getRenderedContent(id) {
-    const [row] = await this.sql`SELECT content FROM rendered_content WHERE id = ${id}`;
+    // Fall back to the row's own content for renders not yet moved to rendered_images
+    const [row] = await this.sql`
+      SELECT COALESCE(i.content, rc.content) AS content
+      FROM rendered_content rc
+      LEFT JOIN rendered_images i ON i.image_sha256 = rc.image_sha256
+      WHERE rc.id = ${id}`;
     return row;
   },
 
