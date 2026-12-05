@@ -30,17 +30,7 @@ const db = {
 
   async setupDatabase() {
     try {
-      await this.sql`
-        CREATE TABLE IF NOT EXISTS rendered_content (
-          id varchar(80) PRIMARY KEY,
-          sequence_number BIGINT,
-          content BYTEA,
-          content_type TEXT,
-          render_status TEXT
-        );
-      `;
-      // Each distinct screenshot is stored once in rendered_images. rendered_content rows point
-      // at it by hash; their own content column is only set on rows written before this change.
+      // Each distinct screenshot is stored once in rendered_images; rendered_content rows point at it by hash
       await this.sql`
         CREATE TABLE IF NOT EXISTS rendered_images (
           image_sha256 CHAR(64) PRIMARY KEY,
@@ -48,7 +38,13 @@ const db = {
         );
       `;
       await this.sql`
-        ALTER TABLE rendered_content ADD COLUMN IF NOT EXISTS image_sha256 CHAR(64);
+        CREATE TABLE IF NOT EXISTS rendered_content (
+          id varchar(80) PRIMARY KEY,
+          sequence_number BIGINT,
+          image_sha256 CHAR(64),
+          content_type TEXT,
+          render_status TEXT
+        );
       `;
       await this.sql`
         CREATE SCHEMA IF NOT EXISTS social;
@@ -230,7 +226,6 @@ const db = {
         await tx`INSERT INTO rendered_images ${tx(images)} ON CONFLICT (image_sha256) DO NOTHING`;
         await tx`INSERT INTO rendered_content ${tx(rows)} ON CONFLICT (id) DO UPDATE
           SET sequence_number = EXCLUDED.sequence_number,
-              content = NULL,
               image_sha256 = EXCLUDED.image_sha256,
               content_type = EXCLUDED.content_type,
               render_status = EXCLUDED.render_status;`;
@@ -259,7 +254,6 @@ const db = {
           VALUES (${id}, ${sequence_number}, ${content_type}, ${render_status}, ${image_sha256})
           ON CONFLICT (id) DO UPDATE
           SET sequence_number = EXCLUDED.sequence_number,
-              content = NULL,
               image_sha256 = EXCLUDED.image_sha256,
               content_type = EXCLUDED.content_type,
               render_status = EXCLUDED.render_status;
@@ -290,11 +284,10 @@ const db = {
   },
 
   async getRenderedContent(id) {
-    // Fall back to the row's own content for renders not yet moved to rendered_images
     const [row] = await this.sql`
-      SELECT COALESCE(i.content, rc.content) AS content
+      SELECT i.content
       FROM rendered_content rc
-      LEFT JOIN rendered_images i ON i.image_sha256 = rc.image_sha256
+      JOIN rendered_images i ON i.image_sha256 = rc.image_sha256
       WHERE rc.id = ${id}`;
     return row;
   },
