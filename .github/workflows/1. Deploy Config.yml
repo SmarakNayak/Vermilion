@@ -110,6 +110,8 @@ jobs:
           ssh staging 'sudo --login -u postgres psql -d vermilion -c "alter user ${{secrets.MYSQL_USER}} with encrypted password '"'"'${{secrets.MYSQL_PASS}}'"'"'"';
           ssh staging 'sudo --login -u postgres psql -d vermilion -c "grant all privileges on database vermilion to ${{secrets.MYSQL_USER}}"';
           ssh staging 'sudo --login -u postgres psql -d vermilion -c "GRANT ALL ON SCHEMA public TO ${{secrets.MYSQL_USER}}"';
+          # pg_search (built by "3. Ord Deploy") is not a trusted extension, so a superuser creates it
+          ssh staging 'sudo --login -u postgres psql -d vermilion -c "CREATE EXTENSION IF NOT EXISTS pg_search"';
 
       - name: Setup cronjobs
         run: |
