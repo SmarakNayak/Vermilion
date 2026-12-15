@@ -118,6 +118,8 @@ jobs:
           # which only happens on a Postgres restart after the config above; until then this is skipped and
           # ord runs without the search index. Rerun this workflow after the restart.
           ssh staging 'sudo --login -u postgres psql -d vermilion -c "CREATE EXTENSION IF NOT EXISTS pg_search" || echo "pg_search not loaded yet: restart postgres and rerun"';
+          # pgvector (installed alongside pg_search) holds Discover's image embeddings; it needs no preload
+          ssh staging 'sudo --login -u postgres psql -d vermilion -c "CREATE EXTENSION IF NOT EXISTS vector"';
 
       - name: Setup cronjobs
         run: |
