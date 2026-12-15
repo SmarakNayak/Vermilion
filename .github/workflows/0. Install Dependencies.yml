@@ -59,6 +59,11 @@ jobs:
       - name: Install essential build tools for rust
         run: ssh staging 'sudo apt-get -y install build-essential pkg-config libssl-dev'
 
+      # The only place Rust is installed: ord and pg_search builds rely on it.
+      # Reruns update the stable toolchain, as ord and pgrx track recent Rust versions.
+      - name: Install rust
+        run: ssh staging 'if [ -x ~/.cargo/bin/rustup ]; then ~/.cargo/bin/rustup update stable; else curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y; fi'
+
       - name: Install puppeteer dependencies
         run: |
           ssh staging 'sudo apt-get -y install \

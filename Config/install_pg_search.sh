@@ -27,10 +27,7 @@ fi
 # NEEDRESTART_MODE=l: list services needing a restart instead of restarting them (it restarted ordserver once)
 sudo NEEDRESTART_MODE=l apt-get -y install libclang-dev lld libopenblas-dev "postgresql-server-dev-$PG_MAJOR" "postgresql-$PG_MAJOR-pgvector"
 
-# Deploy Config runs this before Ord Deploy installs Rust
-if [ ! -f "$HOME/.cargo/env" ]; then
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-fi
+# Rust comes from "0. Install Dependencies"
 source "$HOME/.cargo/env"
 if [ "$(cargo pgrx --version 2>/dev/null)" != "cargo-pgrx $PGRX_VERSION" ]; then
   cargo install --locked cargo-pgrx --version "$PGRX_VERSION"
