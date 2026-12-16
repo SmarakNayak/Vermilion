@@ -59,8 +59,8 @@ describe("Profile Operations", () => {
     user_name: "Test User 1",
     user_picture: Option.some("https://example.com/picture1.jpg"),
     user_bio: Option.some("This is a test bio for user 1."),
-    user_twitter: Option.some("@testuser1"),
-    user_discord: Option.some("testuser1#1234"),
+    user_twitter: Option.some("testuser1"),
+    user_discord: Option.some("testuser1.1234"),
     //user_website: Option.none(), // Website omitted
   };
 
@@ -69,8 +69,8 @@ describe("Profile Operations", () => {
     user_name: "Test User 2",
     user_picture: Option.some("https://example.com/picture2.jpg"),
     user_bio: Option.some("This is a test bio for user 2."),
-    user_twitter: Option.some("@testuser2"),
-    user_discord: Option.some("testuser2#5678"),
+    user_twitter: Option.some("testuser2"),
+    user_discord: Option.some("testuser2.5678"),
     user_website: Option.some("https://example2.com"),
   };
 
@@ -188,8 +188,8 @@ describe("Profile Operations", () => {
       // user_name: "Updated Test User 1", // No change
       //user_picture: undefined, // No change
       user_bio: Option.some("This is an updated bio for user 1."),
-      user_twitter: Option.some("@updateduser1"),
-      user_discord: Option.some("updatedtestuser1#1234"),
+      user_twitter: Option.some("updateduser1"),
+      user_discord: Option.some("updatedtestuser1.1234"),
       user_website: Option.some("https://updatedexample.com"),
       user_updated_at: undefined
     };
@@ -299,8 +299,8 @@ describe("Profile Operations", () => {
     expect(result.user_name).toBe(testProfile.user_name);
     expect(result.user_picture).toEqual(testProfile.user_picture as Option.Option<string>);
     expect(result.user_bio).toEqual(Option.some("This is an updated bio for user 1."));
-    expect(result.user_twitter).toEqual(Option.some("@updateduser1"));
-    expect(result.user_discord).toEqual(Option.some("updatedtestuser1#1234"));
+    expect(result.user_twitter).toEqual(Option.some("updateduser1"));
+    expect(result.user_discord).toEqual(Option.some("updatedtestuser1.1234"));
     expect(result.user_website).toEqual(Option.some("https://updatedexample.com"));
   });
 
@@ -318,8 +318,8 @@ describe("Profile Operations", () => {
     expect(result.user_name).toBe(testProfile.user_name);
     expect(result.user_picture).toEqual(testProfile.user_picture as Option.Option<string>);
     expect(result.user_bio).toEqual(Option.some("This is an updated bio for user 1."));
-    expect(result.user_twitter).toEqual(Option.some("@updateduser1"));
-    expect(result.user_discord).toEqual(Option.some("updatedtestuser1#1234"));
+    expect(result.user_twitter).toEqual(Option.some("updateduser1"));
+    expect(result.user_discord).toEqual(Option.some("updatedtestuser1.1234"));
     expect(result.user_website).toEqual(Option.some("https://updatedexample.com"));
     
   });
@@ -338,8 +338,8 @@ describe("Profile Operations", () => {
     expect(result.user_name).toBe(testProfile.user_name);
     expect(result.user_picture).toEqual(testProfile.user_picture as Option.Option<string>);
     expect(result.user_bio).toEqual(Option.some("This is an updated bio for user 1."));
-    expect(result.user_twitter).toEqual(Option.some("@updateduser1"));
-    expect(result.user_discord).toEqual(Option.some("updatedtestuser1#1234"));
+    expect(result.user_twitter).toEqual(Option.some("updateduser1"));
+    expect(result.user_discord).toEqual(Option.some("updatedtestuser1.1234"));
     expect(result.user_website).toEqual(Option.some("https://updatedexample.com"));
     
   });

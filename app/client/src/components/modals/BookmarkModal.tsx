@@ -61,11 +61,12 @@ export const BookmarkModal = (props: FolderModalProps) => {
       isDuplicate = false;
     }
     if (isDuplicate) {
+      // A resolver returns either values or errors: a duplicate name fails validation
       return {
-        ...result,
-        errors: { 
-          ...result.errors, 
-          playlist_name: { type: 'duplicate', message: 'You already have a folder with this name' } 
+        values: {},
+        errors: {
+          ...result.errors,
+          playlist_name: { type: 'duplicate', message: 'You already have a folder with this name' }
         },
       };
     }

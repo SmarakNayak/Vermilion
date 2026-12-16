@@ -2,6 +2,7 @@
   "name": "server",
   "private": true,
   "scripts": {
+    "postinstall": "cd ../shared && bun install",
     "test": "bun test",
     "test:watch": "bun test --watch",
     "check": "bun tsc --noEmit"
