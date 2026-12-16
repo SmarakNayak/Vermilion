@@ -2,10 +2,12 @@
 
 ## Priorities
 - [x] 1. **Replace faiss with pgvector.** Live on blue (Discover `f69a35c`, Vermilion `c96f9d7`).
-- [ ] 2. **Choose an image model to replace CLIP.** Switch only if one is meaningfully better than clip-ViT-L-14.
-  - Bake-off done: siglip2-so400m 0.930 p@10 vs clip-l14 0.925 on 10k images, so no meaningful win.
-  - Running on green: collection-name text-search test (`bakeoff/textcol.py`).
-  - Maybe later: DINOv3 and siglip2-giant, after green's reindex.
+- [ ] 2. **Replace CLIP with Clipstral** (`mistralai/Mistral-Multimodal-Embed-1B`, 1024 dims), chosen 2026-12-16 because it also embeds video.
+  - Bake-off (2k images): image p 0.854 vs CLIP 0.836; collection-name text search 0.188 vs 0.157; about 1 img/s on CPU vs 6.4.
+  - One table keyed by image hash, covering content images (~2.34M), videos (2,053 unique) and bun's screenshots of HTML/SVG inscriptions (~735k unique in `rendered_images`).
+  - Discover keeps serving CLIP until the backfill (~35 days on CPU) finishes, then switches in one step.
+  - New dependencies (OpenCV, video decoding) go in Discover's requirements, so workflow 4 installs them.
+  - Maybe later: cap images at 224 px for speed; fine-tune on our collection names and traits.
 - [ ] 3. **BRC-20s keep genesis, first transfer and latest move.** Code done (ordpg `58032caf`). It goes live when green, now reindexing with it, becomes primary.
 - [ ] 4. **Rebuild green.**
   - [x] Postgres 19 with pgvector and pg_search (workflows 0 and 1).
