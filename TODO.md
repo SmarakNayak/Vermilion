@@ -10,6 +10,7 @@
 - [ ] 4. **Rebuild green.**
   - [x] Postgres 19 with pgvector and pg_search (workflows 0 and 1).
   - [ ] ord reindex from scratch (ordpg `vermilion-flow`), in progress.
+  - [ ] Check galleries match ord.net once past block ~964k: green's old code could not read ord 0.27's gallery format.
   - [ ] Discover (workflow 4).
   - [ ] Frontend (workflow 5).
   - [ ] Social-schema replication from blue (workflow 7).
@@ -25,7 +26,7 @@
   - drop unused indexes;
   - cut the transfers trigger and `addresses` upsert cost;
   - overlap bitcoind fetches with inserts.
-- [ ] 11. **Image descriptions in text search:** CLIP-derived tags or captions in the BM25 index.
+- [ ] 11. **Image descriptions in pg_search:** CLIP-derived tags or captions for each image, added to the BM25 (pg_search) index so text search also matches what an image shows.
 
 ## Follow-ups
 - [ ] 12. **Frontend:** show "N transfers not shown" between a BRC-20's first transfer and its latest move, from `transfers.skipped_transfers`.
