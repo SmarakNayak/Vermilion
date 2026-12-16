@@ -5,7 +5,9 @@
 - [ ] 2. **Replace CLIP with Clipstral** (`mistralai/Mistral-Multimodal-Embed-1B`, 1024 dims), chosen 2026-12-16 because it also embeds video.
   - Bake-off (2k images): image p 0.854 vs CLIP 0.836; collection-name text search 0.188 vs 0.157; about 1 img/s on CPU vs 6.4.
   - One table keyed by image hash, covering content images (~2.34M), videos (2,053 unique) and bun's screenshots of HTML/SVG inscriptions (~735k unique in `rendered_images`).
-  - Discover keeps serving CLIP until the backfill (~35 days on CPU) finishes, then switches in one step.
+  - Code done and tested on green: Vermilion-Discover `949e829` (not deployed). Blue keeps serving CLIP; the switch comes with the switchover to green.
+  - Backfill (~50 days on CPU) waits until green's reindex has its content.
+  - Omni bake-off running on green (`~/bakeoff/omni.log`, `omni2.log`): EmbeddingGemma 2, WeMM-Omni 0.9B/9B, Omni-Embed-Mini 0.9B/2.3B, Ovis-Omni-3B. Switch model if one beats Clipstral.
   - New dependencies (OpenCV, video decoding) go in Discover's requirements, so workflow 4 installs them.
   - Maybe later: cap images at 224 px for speed; fine-tune on our collection names and traits.
 - [ ] 3. **BRC-20s keep genesis, first transfer and latest move.** Code done (ordpg `58032caf`). It goes live when green, now reindexing with it, becomes primary.
