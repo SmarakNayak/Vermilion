@@ -64,6 +64,10 @@ jobs:
       - name: Install rust
         run: ssh staging 'if [ -x ~/.cargo/bin/rustup ]; then ~/.cargo/bin/rustup update stable; else curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y; fi'
 
+      # Discover decodes video inscriptions with torchcodec, which loads FFmpeg's libraries
+      - name: Install ffmpeg
+        run: ssh staging 'sudo apt-get -y install ffmpeg'
+
       - name: Install puppeteer dependencies
         run: |
           ssh staging 'sudo apt-get -y install \
