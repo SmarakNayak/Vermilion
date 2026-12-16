@@ -9,7 +9,8 @@
   "devDependencies": {
     "typescript": "^5",
     "@effect/language-service": "^0.27.2",
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "@types/pixelmatch": "^5.2.6"
   },
   "dependencies": {
     "@effect/experimental": "^0.54.6",
@@ -20,12 +21,13 @@
     "@types/jsonwebtoken": "^9.0.9",
     "bip322-js": "^3.0.0",
     "effect": "^3.17.7",
-    "jimp": "^1.6.0",
     "jsonwebtoken": "^9.0.2",
     "pg": "^8.13.3",
     "pg-copy-streams": "^6.0.6",
+    "pixelmatch": "^5.3.0",
     "playwright": "^1.50.1",
     "puppeteer": "^24.3.1",
+    "sharp": "^0.35.6",
     "yaml": "^2.7.0"
   }
 }

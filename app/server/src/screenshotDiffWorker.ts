@@ -1,10 +1,18 @@
-// Decodes screenshots and diffs them off the main thread. Each render is a session: the
-// worker keeps its first and previous frames decoded, so every new frame is decoded once.
-import { Jimp, diff } from 'jimp';
+// Decodes screenshots and diffs them off the main thread, natively: sharp decodes and shrinks each
+// frame, pixelmatch counts differing pixels. Each render is a session holding its first and
+// previous frames, so every new frame is decoded once.
+import sharp from 'sharp';
+import pixelmatch from 'pixelmatch';
 
 declare const self: Worker;
 
-type Frame = Awaited<ReturnType<typeof Jimp.read>>;
+// Parallelism comes from the worker pool, so each worker's sharp uses one thread
+sharp.concurrency(1);
+
+// Stability only needs to be broadly right, so frames are compared at low resolution
+const DIFF_SIDE = 160;
+
+type Frame = { width: number; height: number; small: { data: Buffer; width: number; height: number } };
 type Session = { first: Frame; previous: Frame };
 
 export type DiffRequest =
@@ -17,6 +25,25 @@ export type DiffResponse =
 
 const sessions = new Map<string, Session>();
 
+async function decode(png: Uint8Array): Promise<Frame> {
+  const image = sharp(png);
+  const { width, height } = await image.metadata();
+  const { data, info } = await image
+    .resize(DIFF_SIDE, DIFF_SIDE, { fit: 'inside', kernel: 'nearest' })
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return { width: width ?? 0, height: height ?? 0, small: { data, width: info.width, height: info.height } };
+}
+
+// Frames of different sizes count as fully different: against the blank first frame the page has
+// changed, and against the previous frame its layout is still moving
+function diff(a: Frame, b: Frame, threshold: number): number {
+  if (a.width !== b.width || a.height !== b.height) return 1;
+  const { width, height } = a.small;
+  return pixelmatch(a.small.data, b.small.data, null, width, height, { threshold }) / (width * height);
+}
+
 self.onmessage = async (event: MessageEvent<DiffRequest>) => {
   const request = event.data;
   if (request.type === 'end') {
@@ -24,15 +51,15 @@ self.onmessage = async (event: MessageEvent<DiffRequest>) => {
     return;
   }
   try {
-    const frame = await Jimp.read(Buffer.from(request.png));
+    const frame = await decode(request.png);
     const session = sessions.get(request.session);
     if (session === undefined) {
       sessions.set(request.session, { first: frame, previous: frame });
       self.postMessage({ id: request.id, diff: null } satisfies DiffResponse);
       return;
     }
-    const original = diff(frame, session.first, request.threshold).percent;
-    const recent = diff(frame, session.previous, request.threshold).percent;
+    const original = diff(frame, session.first, request.threshold);
+    const recent = diff(frame, session.previous, request.threshold);
     session.previous = frame;
     self.postMessage({ id: request.id, diff: { original, recent } } satisfies DiffResponse);
   } catch (err) {

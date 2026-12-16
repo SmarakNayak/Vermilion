@@ -3,7 +3,7 @@ import { addFrame, endSession } from './screenshotDiffPool';
 
 // Browser Pool Configuration
 const isProd = process.env.NODE_ENV === 'production';
-export const POOL_SIZE = isProd ? 20 : 5;// Number of browser instances in the pool, and renders run at once
+export const POOL_SIZE = isProd ? 30 : 5;// Number of browser instances in the pool, and renders run at once
 const browserPool = {
   browsers: [],
   inUse: new Set(),
