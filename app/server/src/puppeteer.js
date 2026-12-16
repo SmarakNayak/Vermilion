@@ -1,9 +1,9 @@
 import puppeteer from 'puppeteer';
-import { Jimp, diff } from 'jimp';
+import { addFrame, endSession } from './screenshotDiffPool';
 
 // Browser Pool Configuration
 const isProd = process.env.NODE_ENV === 'production';
-const POOL_SIZE = isProd ? 20 : 5;// Number of browser instances in the pool
+export const POOL_SIZE = isProd ? 20 : 5;// Number of browser instances in the pool, and renders run at once
 const browserPool = {
   browsers: [],
   inUse: new Set(),
@@ -145,7 +145,17 @@ const browserPool = {
   }
 };
 
+// Screenshots are decoded and diffed on worker threads; a session holds one render's frames
 async function renderContent(url, retryCount = 0, fullPage = true) {
+  const session = crypto.randomUUID();
+  try {
+    return await renderWithSession(url, retryCount, fullPage, session);
+  } finally {
+    endSession(session);
+  }
+}
+
+async function renderWithSession(url, retryCount, fullPage, session) {
   let startTime = performance.now();
   let buffer;
   let renderStatus;
@@ -196,14 +206,14 @@ async function renderContent(url, retryCount = 0, fullPage = true) {
 
     let activeRequestArr = [];
     let diffArr = [];
-    let imageArr = [];
+    const pixelThreshold = 0.1; // Per-pixel colour distance for screenshot diffs
 
     // Capture initial (empty) screenshot
     let count = 0;
     await page.setViewport({ width: 600, height: 600 });
     let file = Bun.file("default_screenshot.png");
     buffer = Buffer.from(await file.arrayBuffer());
-    imageArr.push(await Jimp.read(buffer));
+    await addFrame(session, buffer, pixelThreshold);
 
     // capture screenshot after load
     count++;
@@ -234,7 +244,7 @@ async function renderContent(url, retryCount = 0, fullPage = true) {
     }
     activeRequestArr.push(activeRequests);
     buffer = Buffer.from(await page.screenshot({ fullPage: fullPage, }));
-    imageArr.push(await Jimp.read(buffer));
+    await addFrame(session, buffer, pixelThreshold);
 
     while (count <= 10) {
       count++;
@@ -242,9 +252,7 @@ async function renderContent(url, retryCount = 0, fullPage = true) {
       activeRequestArr.push(activeRequests);
       buffer = Buffer.from(await page.screenshot({ fullPage: fullPage }));
       //Bun.file(`ss_${count}.png`).write(buffer);
-      imageArr.push(await Jimp.read(buffer));
-      const originalDiff = diff(imageArr[imageArr.length-1], imageArr[0], 0.1).percent;
-      const recentDiff = diff(imageArr[imageArr.length-1], imageArr[imageArr.length - 2], 0.1).percent;
+      const { original: originalDiff, recent: recentDiff } = await addFrame(session, buffer, pixelThreshold);
       diffArr.push({original: originalDiff, recent: recentDiff});
 
       // check that screenshot is not similar to orginal, but similar to previous
