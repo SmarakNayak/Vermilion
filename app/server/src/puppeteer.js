@@ -145,26 +145,60 @@ const browserPool = {
   }
 };
 
-// Screenshots are decoded and diffed on worker threads; a session holds one render's frames
-async function renderContent(url, retryCount = 0, fullPage = true) {
+// A render that isn't done in this time, retries included, is abandoned: one stuck render would
+// otherwise hold the in-order save queue, and its browser, forever
+const RENDER_DEADLINE_MS = 90_000;
+
+// Renders an inscription to a screenshot. ctx tracks what the render is doing, so one that misses
+// its deadline can report where it stalled and give back the browser it holds.
+async function renderContent(url) {
+  const ctx = { stage: 'starting', browser: null, abandoned: false };
+  let timer;
+  const deadline = new Promise(resolve => { timer = setTimeout(() => resolve(null), RENDER_DEADLINE_MS); });
+  try {
+    const result = await Promise.race([attempt(url, 0, true, ctx), deadline]);
+    if (result !== null) return result;
+  } finally {
+    clearTimeout(timer);
+  }
+  ctx.abandoned = true;
+  console.log(`Render missed its ${RENDER_DEADLINE_MS / 1000}s deadline while ${ctx.stage}: ${url}`);
+  if (ctx.browser) {
+    const browser = ctx.browser;
+    ctx.browser = null;
+    await browserPool.killAndReplaceBrowser(browser);
+  }
+  const file = Bun.file("default_screenshot.png");
+  return { buffer: Buffer.from(await file.arrayBuffer()), renderStatus: "RENDER_TIMEOUT" };
+}
+
+// One try at a render; retries call this again. Screenshots are decoded and diffed on worker
+// threads, and a session holds one try's frames.
+async function attempt(url, retryCount, fullPage, ctx) {
+  if (ctx.abandoned) throw new Error(`Render abandoned after its deadline: ${url}`);
   const session = crypto.randomUUID();
   try {
-    return await renderWithSession(url, retryCount, fullPage, session);
+    return await renderWithSession(url, retryCount, fullPage, session, ctx);
   } finally {
     endSession(session);
   }
 }
 
-async function renderWithSession(url, retryCount, fullPage, session) {
+async function renderWithSession(url, retryCount, fullPage, session, ctx) {
   let startTime = performance.now();
   let buffer;
   let renderStatus;
-  // Get a browser from the pool
+  ctx.stage = 'getting a browser';
   const browser = await browserPool.getBrowser();
+  ctx.browser = browser;
+  // Give the browser back to the pool, or replace it, and stop tracking it
+  const release = () => { browserPool.releaseBrowser(browser); ctx.browser = null; };
+  const replace = () => { ctx.browser = null; return browserPool.killAndReplaceBrowser(browser); };
   let launchTime = performance.now();
   let page;
   let unindexedResourceFound = false; // Flag for unindexed inscriptions
   try {
+    ctx.stage = 'opening a page';
     page = await browser.newPage();
     const threshold = 0.1; // Similarity threshold
     const interval = 100; // Check every 100 ms
@@ -210,17 +244,21 @@ async function renderWithSession(url, retryCount, fullPage, session) {
 
     // Capture initial (empty) screenshot
     let count = 0;
+    ctx.stage = 'setting the viewport';
     await page.setViewport({ width: 600, height: 600 });
     let file = Bun.file("default_screenshot.png");
     buffer = Buffer.from(await file.arrayBuffer());
+    ctx.stage = 'comparing frames';
     await addFrame(session, buffer, pixelThreshold);
 
     // capture screenshot after load
     count++;
+    ctx.stage = 'loading the page';
     let response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 10000 });
     if (response && response.status() !== 200) {      
+      ctx.stage = 'closing the page';
       await page.close();
-      browserPool.releaseBrowser(browser);
+      release();
       console.log(`Page load failed with status: ${response.status()} ${response.statusText()} for: ${url}`);
       
       if (retryCount > 1) {
@@ -232,26 +270,32 @@ async function renderWithSession(url, retryCount, fullPage, session) {
         return {buffer, renderStatus: "PAGE_LOAD_FAILED_" + response.status()};
       } else if ([408, 422, 429, 500, 502, 503, 504].includes(response.status())) {
         console.log("handleable status code, retrying");
-        return renderContent(url, retryCount + 1, fullPage);
+        return attempt(url, retryCount + 1, fullPage, ctx);
       } else {
         console.log("unknown status code, retrying");
-        return renderContent(url, retryCount + 1, fullPage);
+        return attempt(url, retryCount + 1, fullPage, ctx);
       }
     }
+    ctx.stage = 'reading the page';
     const pageContent = await page.content();
     if (pageContent.includes("This content hasn't been indexed yet.")) {
       throw new Error("Content not indexed yet");
     }
     activeRequestArr.push(activeRequests);
+    ctx.stage = 'taking a screenshot';
     buffer = Buffer.from(await page.screenshot({ fullPage: fullPage, }));
+    ctx.stage = 'comparing frames';
     await addFrame(session, buffer, pixelThreshold);
 
     while (count <= 10) {
       count++;
+      ctx.stage = 'waiting between frames';
       await Bun.sleep(interval);
       activeRequestArr.push(activeRequests);
+      ctx.stage = 'taking a screenshot';
       buffer = Buffer.from(await page.screenshot({ fullPage: fullPage }));
       //Bun.file(`ss_${count}.png`).write(buffer);
+      ctx.stage = 'comparing frames';
       const { original: originalDiff, recent: recentDiff } = await addFrame(session, buffer, pixelThreshold);
       diffArr.push({original: originalDiff, recent: recentDiff});
 
@@ -280,21 +324,24 @@ async function renderWithSession(url, retryCount, fullPage, session) {
       throw new Error("Content not indexed yet: Recursive content was unindexed");
     }
 
+    ctx.stage = 'closing the page';
+
     await page.close();
-    browserPool.releaseBrowser(browser);
+    release();
 
   } catch (error) {
     try {        
       if (page) {
+        ctx.stage = 'closing the page';
         await page.close();
       }
-      browserPool.releaseBrowser(browser);
+      release();
     } catch (err) {
       if (err.message.includes('Target.closeTarget timed out')) {
         process.stdout.write('Page close timed out - ');
-        await browserPool.killAndReplaceBrowser(browser);
+        await replace();
       } else {
-        browserPool.releaseBrowser(browser);
+        release();
         throw new Error(`Error closing page for: ${url}`, { cause: err });
       }
     }
@@ -307,7 +354,7 @@ async function renderWithSession(url, retryCount, fullPage, session) {
         return {buffer, renderStatus: "NAVIGATION_TIMEOUT"};
       };
       console.log('Network error, trying again: ', url);
-      return renderContent(url, retryCount + 1);
+      return attempt(url, retryCount + 1, true, ctx);
 
     } else if (error.message.includes('age is too large')) {
       if (retryCount > 1) {
@@ -315,7 +362,7 @@ async function renderWithSession(url, retryCount, fullPage, session) {
         return {buffer, renderStatus: "SIZE_TIMEOUT"};
       };
       console.log('Size error, trying again: ', url);
-      return renderContent(url, retryCount + 1, false);
+      return attempt(url, retryCount + 1, false, ctx);
 
     } else if (error.message.includes('Cannot take screenshot with 0 width')) {
       if (retryCount > 1) {
@@ -323,7 +370,7 @@ async function renderWithSession(url, retryCount, fullPage, session) {
         return {buffer, renderStatus: "WIDTH_TIMEOUT"};
       };
       console.log('Width error, trying again: ', url);
-      return renderContent(url, retryCount + 1, false);
+      return attempt(url, retryCount + 1, false, ctx);
 
     } else if (error.message.includes('Page.captureScreenshot timed out')) {
       if (retryCount > 1) {
@@ -331,7 +378,7 @@ async function renderWithSession(url, retryCount, fullPage, session) {
         return {buffer, renderStatus: "SCREENSHOT_TIMEOUT"};
       };
       console.log('Screenshot error, trying again: ', url);
-      return renderContent(url, retryCount + 1, false);
+      return attempt(url, retryCount + 1, false, ctx);
 
     } else if (error.message.includes('Unable to capture screenshot')) {
       if (retryCount > 1) {
@@ -339,7 +386,7 @@ async function renderWithSession(url, retryCount, fullPage, session) {
         return {buffer, renderStatus: "SCREENSHOT_UNABLE"};
       };
       console.log('Screenshot error, trying again: ', url);
-      return renderContent(url, retryCount + 1, false);
+      return attempt(url, retryCount + 1, false, ctx);
 
     } else if (error.message.includes('net::ERR_ABORTED')) {
       if (retryCount > 1) {
@@ -347,7 +394,7 @@ async function renderWithSession(url, retryCount, fullPage, session) {
         return {buffer, renderStatus: "NETWORK_ABORTED"};
       };
       console.log('Network aborted, trying again: ', url);
-      return renderContent(url, retryCount + 1, false);
+      return attempt(url, retryCount + 1, false, ctx);
 
     } else if (error?.name === 'ProtocolError' || error.message.includes('ProtocolError')) {
       if (retryCount > 1) {
@@ -355,7 +402,7 @@ async function renderWithSession(url, retryCount, fullPage, session) {
         return {buffer, renderStatus: "PROTOCOL_ERROR"};
       };
       console.log('Puppeteer Protocol error, trying again: ', url);
-      return renderContent(url, retryCount + 1, false);
+      return attempt(url, retryCount + 1, false, ctx);
 
     } else if (error.message.includes('Execution context was destroyed')) {
       if (retryCount > 1) {
@@ -363,7 +410,7 @@ async function renderWithSession(url, retryCount, fullPage, session) {
         return {buffer, renderStatus: "CONTEXT_DESTROYED"};
       };
       console.log('Execution context destroyed, trying again: ', url);
-      return renderContent(url, retryCount + 1, false);
+      return attempt(url, retryCount + 1, false, ctx);
 
     } else if (error.message.includes('Content not indexed yet')) {
       throw new Error("Content not indexed yet: " + url, { cause: error });
