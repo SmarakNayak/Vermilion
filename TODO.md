@@ -9,8 +9,7 @@
     - Backfill (~50 days on CPU) waits until green's reindex has its content.
     - Maybe later: cap images at 224 px for speed; fine-tune on our collection names and traits.
   - [ ] **Text: hybrid BM25 + text embedding over every searchable column.** One search document per inscription, built in one place from all columns (text and code, collection name and symbol, on/off-chain metadata, decoded properties and traits, metaprotocol, rune, content type, satributes, charms). Both the BM25 index and the text embedding read it; the tab merges the two rankings by rank.
-    - [ ] Indexer: decompress brotli/gzip bodies before storing text (~23% of JavaScript has no text today), plus a backfill for blocks already indexed.
-    - [ ] BM25: index text a second time with pg_search's `source_code` tokenizer (via `pdb.alias`) so code identifiers match.
+    - [ ] Indexer: decompress brotli/gzip bodies before storing text, plus a backfill for blocks already indexed. Compressed inscriptions (~23% of JavaScript, mostly the big libraries) currently store no text, so neither BM25 nor an embedding can find them.
     - [ ] Text embedding model: bake-off on code and text inscriptions, then backfill.
   - [ ] **Audio:** bake-off on the ~1,500 audio inscriptions (Ovis-Omni-3B, WeMM-Omni-9B, a CLAP-style model), then embed.
   - [ ] **Frontend:** search tabs (Visual, Text & code, Audio), each with its own ranking; optional "All" view as grouped sections.
