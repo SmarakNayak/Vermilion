@@ -41,8 +41,10 @@ jobs:
             git -C Vermilion remote set-url origin https://github.com/SmarakNayak/Vermilion.git &&
             git -C Vermilion fetch &&
             git -C Vermilion checkout ${{ github.ref_name }} && 
-            git -C Vermilion reset --hard origin/${{ github.ref_name }}; 
-          else 
+            git -C Vermilion reset --hard origin/${{ github.ref_name }} &&
+            # Old build output and packages left by earlier builds break the type check
+            git -C Vermilion clean -fdxq app/client;
+          else
             git clone -b ${{ github.ref_name }} https://github.com/SmarakNayak/Vermilion.git; 
           fi'
       
