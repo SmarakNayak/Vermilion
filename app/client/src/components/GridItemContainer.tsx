@@ -142,6 +142,21 @@ const GridItemContainer = (props: any) => {
         case "audio/ogg;codecs=opus":
           content_type = "audio";
           break;
+        case "audio/wav":
+          content_type = "audio";
+          break;
+        case "audio/flac":
+          content_type = "audio";
+          break;
+        case "audio/x-m4a":
+          content_type = "audio";
+          break;
+        case "audio/mp4":
+          content_type = "audio";
+          break;
+        case "audio/webm":
+          content_type = "audio";
+          break;
         //Pdf types
         case "application/pdf":
           content_type = "pdf";

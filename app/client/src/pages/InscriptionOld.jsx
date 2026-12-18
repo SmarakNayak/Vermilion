@@ -136,6 +136,21 @@ const Inscription = () => {
         case "audio/ogg;codecs=opus":
           setContentType("audio");
           break;
+        case "audio/wav":
+          setContentType("audio");
+          break;
+        case "audio/flac":
+          setContentType("audio");
+          break;
+        case "audio/x-m4a":
+          setContentType("audio");
+          break;
+        case "audio/mp4":
+          setContentType("audio");
+          break;
+        case "audio/webm":
+          setContentType("audio");
+          break;
         //Pdf types
         case "application/pdf":
           setContentType("pdf");

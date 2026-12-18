@@ -186,6 +186,21 @@ const useInscriptionContent = (number) => {
           case "audio/ogg;codecs=opus":
             contentTypeCategory = "audio";
             break;
+          case "audio/wav":
+            contentTypeCategory = "audio";
+            break;
+          case "audio/flac":
+            contentTypeCategory = "audio";
+            break;
+          case "audio/x-m4a":
+            contentTypeCategory = "audio";
+            break;
+          case "audio/mp4":
+            contentTypeCategory = "audio";
+            break;
+          case "audio/webm":
+            contentTypeCategory = "audio";
+            break;
           //Pdf types
           case "application/pdf":
             contentTypeCategory = "pdf";
