@@ -1,3 +1,4 @@
+import { ADDRESS_FILTERS } from "../navigation/gridQuery";
 import { useRouteAtom } from "../hooks/useRouteAtom";
 import { ProfileView } from "../../../shared/types/effectProfile";
 import { Schema } from "effect";
@@ -57,7 +58,7 @@ const Address = () => {
   const [zoomGrid, setZoomGrid] = useState(true);
 
   const [selectedSortOption, setSelectedSortOption] = useState('newest');
-  const [selectedFilterOptions, setSelectedFilterOptions] = useState({"Content Type": [], "Satributes": [], "Charms":[]});
+  const [selectedFilterOptions, setSelectedFilterOptions] = useState(ADDRESS_FILTERS);
 
   const { profile, folders } = useLoaderData<typeof loader>();
   const bookmarks = folders !== null;

@@ -10,6 +10,7 @@ import { PostHogProvider } from "posthog-js/react";
 import PostHogPageView from "../PostHogPageView";
 import useStore from "./store/zustand";
 import TopBar from "./components/navigation/TopBar";
+import NotFound from "./pages/NotFound";
 import { DocumentMeta, Pagination, type PageInfo } from "./navigation/Document";
 import theme from "./styles/theme";
 import "./styles/fonts.css";
@@ -74,11 +75,13 @@ export function ErrorBoundary() {
   const error = useRouteError();
   const missing = isRouteErrorResponse(error) && error.status === 404;
   const title = missing ? "Page not found" : "Unable to load this page";
-  return <main className="route-error">
+  return <main className={missing ? undefined : "route-error"}>
     <title>{title + " | Vermilion"}</title>
     <meta name="robots" content="noindex" />
-    <h1>{title}</h1>
-    {!missing && <p>Please try again shortly.</p>}
-    <a href="/">Return to Vermilion</a>
+    {missing ? <NotFound /> : <>
+      <h1>{title}</h1>
+      <p>Please try again shortly.</p>
+      <a href="/">Return to Vermilion</a>
+    </>}
   </main>;
 }

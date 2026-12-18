@@ -2,18 +2,13 @@ import { Atom, useAtom } from "@effect-atom/atom-react";
 import { Effect } from "effect";
 import { useCallback, useEffect, useMemo } from "react";
 import { useLoaderData } from "react-router";
+import { gridQuery, type GridFilters } from "../navigation/gridQuery";
 
-type Filters = { "Content Type": readonly string[]; Satributes: readonly string[]; Charms: readonly string[] };
 type InitialPage<Row> = { items: Row[]; endpoint: string; size: number; page: number; more: boolean };
 
-export function useGridApi(sort: string, filters?: Filters) {
+export function useGridApi(sort: string, filters?: GridFilters) {
   const { endpoint } = useLoaderData<{ endpoint: string }>();
-  const path = endpoint.split("?")[0];
-  const query = new URLSearchParams({ sort_by: sort });
-  if (filters?.["Content Type"].length) query.set("content_types", filters["Content Type"].join(","));
-  if (filters?.Satributes.length) query.set("satributes", filters.Satributes.join(","));
-  if (filters?.Charms.length) query.set("charms", filters.Charms.join(","));
-  return path + "?" + query;
+  return endpoint.split("?")[0] + "?" + gridQuery(sort, filters);
 }
 
 // SSR supplies the requested page. Changing a filter starts a new list at API page zero.

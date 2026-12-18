@@ -6,6 +6,7 @@ import { FullMetadata, GallerySummary, OnChainCollectionSummary, CollectionSumma
 import { ProfileView } from "../../../shared/types/effectProfile";
 import { PlaylistPreviewSchema, PlaylistTable, PlaylistInscriptionsWithMetadataSchema } from "../../../shared/types/playlist";
 import type { PageInfo } from "./Document";
+import { ADDRESS_FILTERS, IMAGE_FILTERS, gridQuery } from "./gridQuery";
 
 const site = "https://vermilion.place";
 const api = globalThis.process.env.API_ORIGIN || (globalThis.process.env.NODE_ENV === "production" ? "http://127.0.0.1" : "https://vermilion.place");
@@ -115,7 +116,7 @@ export function collections({ request }: LoaderFunctionArgs) {
 }
 
 export function inscriptions({ request }: LoaderFunctionArgs) {
-  return list(request, "inscriptions?sort_by=newest", 24, Effect.succeed({ title: "Inscriptions" }));
+  return list(request, "inscriptions?" + gridQuery("newest", IMAGE_FILTERS), 24, Effect.succeed({ title: "Inscriptions" }));
 }
 
 export function galleries({ request }: LoaderFunctionArgs) {
@@ -138,7 +139,7 @@ export function block(sats: boolean) {
   return ({ request, params }: LoaderFunctionArgs) => {
     const number = integer(params.number);
     const kind = sats ? "sat_block" : "block";
-    return list(request, `inscriptions_in_${kind}/${number}?sort_by=newest`, 24,
+    return list(request, `inscriptions_in_${kind}/${number}?` + gridQuery("newest", IMAGE_FILTERS), 24,
       get(`${kind}_statistics/${number}`).pipe(Effect.map(stats => ({
         stats, title: (sats ? "Sat creation block " : "Block ") + addCommas(number)
       }))));
@@ -244,7 +245,7 @@ export function search({ request, params }: LoaderFunctionArgs) {
 
 export function address({ request, params }: LoaderFunctionArgs) {
   const value = parameter(params.address);
-  const base = `inscriptions_in_address/${value}?sort_by=newest`;
+  const base = `inscriptions_in_address/${value}?` + gridQuery("newest", ADDRESS_FILTERS);
   const profile = read(social + "/social/get_profile_by_address/" + value).pipe(
     Effect.timeout("2 seconds"), Effect.orElseSucceed(() => null)
   );

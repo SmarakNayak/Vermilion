@@ -1,3 +1,4 @@
+import { IMAGE_FILTERS } from "../navigation/gridQuery";
 import LocalTime from "../components/LocalTime";
 import { useLoaderData } from "react-router";
 import { useGridApi } from "../hooks/usePagedRows";
@@ -45,7 +46,7 @@ const Block = () => {
   const [zoomGrid, setZoomGrid] = useState(true);
   
   const [selectedSortOption, setSelectedSortOption] = useState('newest');
-  const [selectedFilterOptions, setSelectedFilterOptions] = useState({"Content Type": [], "Satributes": [], "Charms":[]});
+  const [selectedFilterOptions, setSelectedFilterOptions] = useState(IMAGE_FILTERS);
   const baseApi = useGridApi(selectedSortOption, selectedFilterOptions);
   const { stats: blockStats } = useLoaderData();
 

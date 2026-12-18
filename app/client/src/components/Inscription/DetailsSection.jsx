@@ -39,7 +39,7 @@ const DetailsSection = ({ metadata, prettySize, address, shortAddress, onCopy })
       <InfoRow isMiddle>
         <InfoLabel>Inscription ID</InfoLabel>
         <InfoData>
-          <InfoText ismain style={{ overflowWrap: "anywhere" }}>{metadata.id}</InfoText>
+          <InfoText ismain>{metadata.id.slice(0, 5) + "..." + metadata.id.slice(-5)}</InfoText>
           <CopyButton onClick={() => handleCopyClick(metadata?.id)} copied={copied}>
             {copied ? <CheckIcon size={'1.125rem'} /> : <CopyIcon size={'1.125rem'} />}
           </CopyButton>
@@ -129,7 +129,6 @@ const InfoLabel = styled.div`
 
 const InfoData = styled.div`
   display: flex;
-  max-width: 65%;
   flex: none;
   flex-direction: row;
   flex-wrap: nowrap;

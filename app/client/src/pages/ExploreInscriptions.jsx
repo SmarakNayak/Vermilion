@@ -1,3 +1,4 @@
+import { IMAGE_FILTERS } from "../navigation/gridQuery";
 import { useGridApi } from "../hooks/usePagedRows";
 import { inscriptions as loadRoute } from "../navigation/loaders.server";
 export const loader = loadRoute;
@@ -18,7 +19,7 @@ const ExploreInscriptions = () => {
   const [numberVisibility, setNumberVisibility] = useState(true);
   const [filterVisibility, setFilterVisibility] = useState(false);
   const [selectedSortOption, setSelectedSortOption] = useState('newest');
-  const [selectedFilterOptions, setSelectedFilterOptions] = useState({"Content Type": [], "Satributes": [], "Charms":[]});
+  const [selectedFilterOptions, setSelectedFilterOptions] = useState(IMAGE_FILTERS);
   const [zoomGrid, setZoomGrid] = useState(true);
 
   const baseApi = useGridApi(selectedSortOption, selectedFilterOptions);
