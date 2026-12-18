@@ -4,14 +4,14 @@
 - [x] 1. **Replace faiss with pgvector.** Live on blue (Discover `f69a35c`, Vermilion `c96f9d7`).
 - [ ] 2. **Search: one model and one search tab per modality** (decided 2026-12-17). No unified space: the 15-model bake-off found no omni model competitive on inscription images (best omni 0.80 image p@10 vs Clipstral 0.854). Each modality has one pgvector table keyed by content sha256, and Discover has one generic embedding pipeline with an entry per modality.
   - [ ] **Visual:** Clipstral (`mistralai/Mistral-Multimodal-Embed-1B`, 1024 dims) over images, video, plain SVG, and bun's screenshots of HTML and recursive SVG.
-    - Code done and tested on green: Vermilion-Discover `949e829` (not deployed). Blue keeps serving CLIP until the switchover to green.
-    - Before the backfill, make Discover's pipeline generic per modality, so audio and text are entries, not copies.
+    - Code done and tested on green (not deployed). Blue keeps serving CLIP until the switchover to green.
+    - Discover's pipeline is generic per modality, with moderation as its own pass (Vermilion-Discover `6ce18ef`), so audio and text are entries, not copies.
     - Backfill (~50 days on CPU) waits until green's reindex has its content.
     - Maybe later: cap images at 224 px for speed; fine-tune on our collection names and traits.
   - [ ] **Text: hybrid BM25 + text embedding over every searchable column.** One search document per inscription, built in one place from all columns (text and code, collection name and symbol, on/off-chain metadata, decoded properties and traits, metaprotocol, rune, content type, satributes, charms). Both the BM25 index and the text embedding read it; the tab merges the two rankings by rank.
-    - [ ] Indexer: decompress brotli/gzip bodies before storing text, plus a backfill for blocks already indexed. Compressed inscriptions (~23% of JavaScript, mostly the big libraries) currently store no text, so neither BM25 nor an embedding can find them.
-    - [ ] Text embedding model: bake-off on code and text inscriptions, then backfill.
-  - [ ] **Audio:** bake-off on the ~1,500 audio inscriptions (Ovis-Omni-3B, WeMM-Omni-9B, a CLAP-style model), then embed.
+    - [x] Indexer: decompress brotli/gzip bodies before storing text, capped against zip bombs (ordpg `9dbcc0de`). No backfill needed: green's reindex picked it up before the first compressed inscription.
+    - [ ] Text embedding model: bake-off on code and text inscriptions running on green (EmbeddingGemma 2 leads so far), then backfill. One embedding per unique text or code file; BM25 covers the other columns.
+  - [ ] **Audio:** WeMM-Omni-9B, chosen after the bake-off and a listening check. It runs on transformers 5.11 alongside Clipstral; next, add it to Discover and embed.
   - [ ] **Frontend:** search tabs (Visual, Text & code, Audio), each with its own ranking; optional "All" view as grouped sections.
   - [ ] Optional later: image descriptions in the text search document.
 - [ ] 3. **BRC-20s keep genesis, first transfer and latest move.** Code done (ordpg `58032caf`). It goes live when green, now reindexing with it, becomes primary.
