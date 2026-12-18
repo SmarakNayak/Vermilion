@@ -5,8 +5,13 @@ import { addCommas } from '../../utils/format';
 import theme from '../../styles/theme';
 import InscriptionIcon from '../InscriptionIcon';
 
-const InscriptionPreviewItem = ({ inscriptionNumber, contentCategory, size = 'half', linkTo }) => {
-  if (inscriptionNumber === undefined) return null;
+const InscriptionPreviewItem = ({ inscriptionId, inscriptionNumber, contentCategory, size = 'half', linkTo }) => {
+  if (inscriptionNumber == null) {
+    if (!inscriptionId) return null;
+    return <ItemLinkWrapper to={`/${linkTo}/${inscriptionId}`} size={size}>
+      <InscriptionText title={inscriptionId}>{inscriptionId}</InscriptionText>
+    </ItemLinkWrapper>;
+  }
     
   return (
     <ItemLinkWrapper 

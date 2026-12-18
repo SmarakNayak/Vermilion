@@ -1,4 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useGridApi } from "../hooks/usePagedRows";
+import { related as loadRoute } from "../navigation/loaders.server";
+export const loader = loadRoute(false);
+
+import React, { useState } from 'react';
 import { useParams, Link } from "react-router-dom";
 import { theme } from '../styles/theme';
 
@@ -14,7 +18,6 @@ import {
   HorizontalDivider,
 } from '../components/grid/Layout';
 import GridControls from '../components/grid/GridControls';
-import { GridHeaderSkeleton } from '../components/grid/GridHeaderSkeleton';
 import MainText from '../components/common/text/MainText';
 import InfoText from '../components/common/text/InfoText';
 import Stack from '../components/Stack';
@@ -37,46 +40,15 @@ import {
 } from '../utils/format';
 
 const Attributions = () => {
-  const [baseApi, setBaseApi] = useState(null); 
   let { number } = useParams();
-  const [metadata, setMetadata] = useState(null);
   const [numberVisibility, setNumberVisibility] = useState(true);
   const [filterVisibility, setFilterVisibility] = useState(false);
   const [zoomGrid, setZoomGrid] = useState(true);
-  const [loading, setLoading] = useState(true);
   
   const [selectedSortOption, setSelectedSortOption] = useState('oldest');
   const [selectedFilterOptions, setSelectedFilterOptions] = useState({"Content Type": [], "Satributes": [], "Charms":[]});
+  const baseApi = useGridApi(selectedSortOption, selectedFilterOptions);
 
-  useEffect(() => {
-    const fetchInscriptionData = async () => {
-      try {
-        setLoading(true);
-        const metadataResponse = await fetch(`/api/inscription_metadata_number/${number}`);
-        const metadataJson = await metadataResponse.json();
-        setMetadata(metadataJson);
-        setLoading(false);
-      } catch (error) {
-        console.error("Error fetching inscription data:", error);
-      }
-    };
-
-    fetchInscriptionData();
-  }, [number]);
-
-  useEffect(() => {
-    let query_string = `/api/inscription_referenced_by_number/${number}?sort_by=${selectedSortOption}`;
-    if (selectedFilterOptions["Content Type"].length > 0) {
-      query_string += "&content_types=" + selectedFilterOptions["Content Type"].toString();
-    }
-    if (selectedFilterOptions["Satributes"].length > 0) {
-      query_string += "&satributes=" + selectedFilterOptions["Satributes"].toString();
-    }
-    if (selectedFilterOptions["Charms"].length > 0) {
-      query_string += "&charms=" + selectedFilterOptions["Charms"].toString();
-    }
-    setBaseApi(query_string);
-  }, [number, selectedSortOption, selectedFilterOptions]);
 
   const toggleNumberVisibility = () => {
     setNumberVisibility(!numberVisibility);
@@ -100,31 +72,19 @@ const Attributions = () => {
 
   return (
     <PageContainer>
-      {loading ? (
-        <GridHeaderSkeleton 
-          pageType={'Attributions'}
-          removeInfoText={true} 
-          hasDescription={false} 
-          numTags={0}
-          removeTags={true}
-        />
-      ) : (
-        <>
-          <HeaderContainer>
-            <MainContentStack>
-              <InfoText>Attributions</InfoText>
-              <DetailsStack>
-                <ImageContainer>
-                  <InscriptionIcon endpoint={"/bun/rendered_content_number/"+number} useBlockIconDefault={false} size={'8rem'} />
-                </ImageContainer>
-                <Stack gap={'.5rem'}>
-                  <MainText>{addCommas(number)}</MainText>
-                </Stack>
-              </DetailsStack>
-            </MainContentStack>
-          </HeaderContainer>
-        </>
-      )}
+      <HeaderContainer>
+        <MainContentStack>
+          <InfoText>Attributions</InfoText>
+          <DetailsStack>
+            <ImageContainer>
+              <InscriptionIcon endpoint={"/bun/rendered_content_number/"+number} useBlockIconDefault={false} size={'8rem'} />
+            </ImageContainer>
+            <Stack gap={'.5rem'}>
+              <MainText as="h1">{addCommas(number)}</MainText>
+            </Stack>
+          </DetailsStack>
+        </MainContentStack>
+      </HeaderContainer>
       <HorizontalDivider></HorizontalDivider>
       <GridControls 
         filterVisibility={filterVisibility} 

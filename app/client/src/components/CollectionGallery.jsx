@@ -1,4 +1,4 @@
-import React, { useState, useEffect, ChangeEvent } from 'react';
+import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
 import CollectionItemContainer from './CollectionItemContainer';
 import InfiniteScroll from 'react-infinite-scroll-component';

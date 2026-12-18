@@ -1,4 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import { useLoaderData } from "react-router";
+import { useGridApi } from "../hooks/usePagedRows";
+import { related as loadRoute } from "../navigation/loaders.server";
+export const loader = loadRoute(true);
+
+import React, { useState } from 'react';
 import styled from 'styled-components';
 import { useParams, Link } from "react-router-dom";
 import { theme } from '../styles/theme';
@@ -15,7 +20,6 @@ import {
   HorizontalDivider,
 } from '../components/grid/Layout';
 import GridControls from '../components/grid/GridControls';
-import { GridHeaderSkeleton } from '../components/grid/GridHeaderSkeleton';
 import MainText from '../components/common/text/MainText';
 import InfoText from '../components/common/text/InfoText';
 import Stack from '../components/Stack';
@@ -38,50 +42,18 @@ import {
 } from '../utils/format';
 import { ChevronRightSmallIcon } from '../components/common/Icon/icons/ChevronRightSmallIcon';
 
-const Children = ({ setParentNumbers }) => {
-  const [baseApi, setBaseApi] = useState(null); 
+const Children = () => {
   let { number } = useParams();
-  const [metadata, setMetadata] = useState(null);
-  const [inscriptionMetadata, setInscriptionMetadata] = useState(null);
   const [metadataVisibility, setMetadataVisibility] = useState(false);
   const [numberVisibility, setNumberVisibility] = useState(true);
   const [filterVisibility, setFilterVisibility] = useState(false);
   const [zoomGrid, setZoomGrid] = useState(true);
-  const [loading, setLoading] = useState(true);
   
   const [selectedSortOption, setSelectedSortOption] = useState('newest');
   const [selectedFilterOptions, setSelectedFilterOptions] = useState({"Content Type": [], "Satributes": [], "Charms":[]});
+  const baseApi = useGridApi(selectedSortOption, selectedFilterOptions);
+  const { metadata } = useLoaderData();
 
-  useEffect(() => {
-    const fetchInscriptionData = async () => {
-    try {
-        setLoading(true);
-        const metadataResponse = await fetch(`/api/inscription_metadata_number/${number}`);
-        const metadataJson = await metadataResponse.json();
-        setMetadata(metadataJson);
-        setLoading(false);
-
-      } catch (error) {
-        console.error("Error fetching inscription data:", error);
-      }
-    };
-
-    fetchInscriptionData();
-  }, [number, setParentNumbers]);
-
-  useEffect(() => {
-    let query_string = `/api/inscription_children_number/${number}?sort_by=${selectedSortOption}`;
-    if (selectedFilterOptions["Content Type"].length > 0) {
-      query_string += "&content_types=" + selectedFilterOptions["Content Type"].toString();
-    }
-    if (selectedFilterOptions["Satributes"].length > 0) {
-      query_string += "&satributes=" + selectedFilterOptions["Satributes"].toString();
-    }
-    if (selectedFilterOptions["Charms"].length > 0) {
-      query_string += "&charms=" + selectedFilterOptions["Charms"].toString();
-    }
-    setBaseApi(query_string);
-  }, [number, selectedSortOption, selectedFilterOptions]);
 
   const toggleNumberVisibility = () => {
     setNumberVisibility(!numberVisibility);
@@ -103,67 +75,53 @@ const Children = ({ setParentNumbers }) => {
     setSelectedFilterOptions(filterOptions);
   };
 
-  console.log("Metadata:", metadata);
-  console.log("Inscription Metadata:", inscriptionMetadata);
 
   return (
     <PageContainer>
-      {loading ? (
-        <GridHeaderSkeleton 
-          pageType={'Children'} 
-          removeInfoText={true} 
-          hasDescription={false} 
-          numTags={0}
-          removeTags={true}
-        />
-      ) : (
-        <>
-          <HeaderContainer>
-            <MainContentStack>
-              <InfoText>Children</InfoText>
-              <DetailsStack>
-                <ImageContainer>
-                  <InscriptionIcon endpoint={"/bun/rendered_content_number/"+number} useBlockIconDefault={false} size={'8rem'} />
-                </ImageContainer>
-                <Stack gap={'.5rem'}>
-                  <MainText>Children of {addCommas(number)}</MainText>
-                </Stack>
-              </DetailsStack>
-            </MainContentStack>
-          </HeaderContainer>
-          {(metadata?.on_chain_metadata && Object.keys(metadata.on_chain_metadata).length > 0) && (
-            <RowContainer style={{gap: '.5rem', flexFlow: 'wrap'}}>
-              <MetadataButton onClick={() => setMetadataVisibility(!metadataVisibility)}>
-                {metadataVisibility ? <ChevronDownSmallIcon size={'1.25rem'} /> : <ChevronRightSmallIcon size={'1.25rem'} />}
-                Onchain Metadata
-              </MetadataButton>
-              {metadataVisibility && (
-                <MetadataContainer>
-                  <BorderedTagSection />
-                  <TextContainer>
-                    {typeof metadata?.on_chain_metadata === 'string' ? (
-                      <MetadataValue>{metadata.on_chain_metadata}</MetadataValue>
-                    ) : (
-                      Object.entries(metadata?.on_chain_metadata || {}).map(([key, value]) => {
-                        // Skip entries that are arrays or objects
-                        if (Array.isArray(value) || (typeof value === 'object' && value !== null)) {
-                          return null;
-                        }
-                        
-                        return (
-                          <MetadataText key={key}>
-                            {key}
-                            <MetadataValue> {value}</MetadataValue>
-                          </MetadataText>
-                        );
-                      }).filter(Boolean)
-                    )}
-                  </TextContainer>
-                </MetadataContainer>
-              )}
-            </RowContainer>
+      <HeaderContainer>
+        <MainContentStack>
+          <InfoText>Children</InfoText>
+          <DetailsStack>
+            <ImageContainer>
+              <InscriptionIcon endpoint={"/bun/rendered_content_number/"+number} useBlockIconDefault={false} size={'8rem'} />
+            </ImageContainer>
+            <Stack gap={'.5rem'}>
+              <MainText as="h1">Children of {addCommas(number)}</MainText>
+            </Stack>
+          </DetailsStack>
+        </MainContentStack>
+      </HeaderContainer>
+      {(metadata?.on_chain_metadata && Object.keys(metadata.on_chain_metadata).length > 0) && (
+        <RowContainer style={{gap: '.5rem', flexFlow: 'wrap'}}>
+          <MetadataButton onClick={() => setMetadataVisibility(!metadataVisibility)}>
+            {metadataVisibility ? <ChevronDownSmallIcon size={'1.25rem'} /> : <ChevronRightSmallIcon size={'1.25rem'} />}
+            Onchain Metadata
+          </MetadataButton>
+          {metadataVisibility && (
+            <MetadataContainer>
+              <BorderedTagSection />
+              <TextContainer>
+                {typeof metadata?.on_chain_metadata === 'string' ? (
+                  <MetadataValue>{metadata.on_chain_metadata}</MetadataValue>
+                ) : (
+                  Object.entries(metadata?.on_chain_metadata || {}).map(([key, value]) => {
+                    // Skip entries that are arrays or objects
+                    if (Array.isArray(value) || (typeof value === 'object' && value !== null)) {
+                      return null;
+                    }
+
+                    return (
+                      <MetadataText key={key}>
+                        {key}
+                        <MetadataValue> {value}</MetadataValue>
+                      </MetadataText>
+                    );
+                  }).filter(Boolean)
+                )}
+              </TextContainer>
+            </MetadataContainer>
           )}
-        </>
+        </RowContainer>
       )}
       <HorizontalDivider></HorizontalDivider>
       <GridControls 

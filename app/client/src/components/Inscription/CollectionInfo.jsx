@@ -11,7 +11,7 @@ const CollectionInfo = ({ metadata, editionNumber, editionCount, childrenInscrip
     <Container>
       {metadata?.collection_name && (
         <CollectionWrapper>
-          <CollectionLink to={`/collection/${metadata.collection_symbol}`}>
+          <CollectionLink to={`/collection/${encodeURIComponent(metadata.collection_symbol)}`}>
             <CollectionContainer>
               <IconWrapper>
                 <GalleryIcon size={'1.25rem'} color={theme.colors.background.verm} />
@@ -38,7 +38,7 @@ const CollectionInfo = ({ metadata, editionNumber, editionCount, childrenInscrip
       )}
       
       <NumberText>
-        {metadata?.off_chain_metadata?.name 
+        {typeof metadata?.off_chain_metadata?.name === "string"
           ? metadata.off_chain_metadata.name 
           : metadata?.number !== undefined && metadata.number !== null 
             ? addCommas(metadata.number) 
@@ -148,7 +148,7 @@ const IconWrapper = styled.div`
   width: 1.25rem;
 `;
 
-const NumberText = styled.p`
+const NumberText = styled.h1`
   font-family: ${theme.typography.fontFamilies.bold};
   color: ${theme.colors.text.primary};
   font-size: 2rem;

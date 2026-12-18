@@ -1,3 +1,6 @@
+import { simple as loadRoute } from "../navigation/loaders.server";
+export const loader = loadRoute("Edit profile", true);
+
 import React, { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { effectTsResolver } from '@hookform/resolvers/effect-ts';

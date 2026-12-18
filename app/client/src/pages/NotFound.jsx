@@ -1,4 +1,7 @@
-import React, { useState, useEffect, ChangeEvent } from 'react';
+import { notFound as loadRoute } from "../navigation/loaders.server";
+export const loader = loadRoute;
+
+import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
 import theme from '../styles/theme';
 import MainText from '../components/common/text/MainText';

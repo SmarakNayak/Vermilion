@@ -1,3 +1,7 @@
+import { useLoaderData } from "react-router";
+import { feed as loadRoute } from "../navigation/loaders.server";
+export const loader = loadRoute("discover");
+
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
@@ -12,8 +16,9 @@ import BoostsModal from '../components/modals/BoostsModal';
 import CommentsModal from '../components/modals/CommentsModal';
 
 const Discover = () => {
-  const [inscriptions, setInscriptions] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { items } = useLoaderData();
+  const [inscriptions, setInscriptions] = useState(items);
+  const [isLoading, setIsLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [copied, setCopied] = useState(false);
   const [copiedRowId, setCopiedRowId] = useState(null);
@@ -83,10 +88,7 @@ const Discover = () => {
     };
   }, [inscriptions]);
 
-  // Initial fetch
-  useEffect(() => {
-    fetchInscriptions();
-  }, []);
+
 
   // Manage modal state
   const [isBoostsModalOpen, setBoostsModalOpen] = useState(false);
@@ -214,7 +216,7 @@ const Discover = () => {
             </TabButton>
           </ButtonContainer>
         </LinkContainer>
-        {inscriptions.map((inscription, i, inscriptions) => (
+        {inscriptions.filter(item => item.inscriptions?.[0]).map((inscription, i, inscriptions) => (
           <React.Fragment key={i}>
             <ContentContainer id={i+1}>
             <InfoContainer>
@@ -264,7 +266,7 @@ const Discover = () => {
                     <InnerInscriptionContent
                       contentType={
                         inscription.inscriptions[0].content_type === 'loading' ? 'loading' : 
-                        inscription.inscriptions[0].content_type.startsWith('image/svg') ? 'svg-recursive' : 'image'
+                        inscription.inscriptions[0].content_type?.startsWith('image/svg') ? 'svg-recursive' : 'image'
                       }
                       blobUrl={`/api/inscription_number/${inscription.inscriptions[0].number}`}
                       number={inscription.inscriptions[0].number}
@@ -353,7 +355,7 @@ const LinkContainer = styled.div`
   padding-bottom: 1rem;
 `;
 
-const PageText = styled.p`
+const PageText = styled.h1`
   font-family: ${theme.typography.fontFamilies.bold};
   font-size: 1.5rem;
   line-height: 2rem;

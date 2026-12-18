@@ -65,6 +65,7 @@ const useStore = create(
     }),
     {
       name : 'vermilion-storage',
+      skipHydration: true,
       merge : (persistedState, currentState) => {
         // Do a shallow merge of the current state into the persisted state (current overwrites persisted)
         let returnedState = {
@@ -73,11 +74,11 @@ const useStore = create(
         };
 
         // Rehydrate wallet instance if wallet data exists and same network
-        if (persistedState.wallet && persistedState.wallet.network === currentState.network) {
+        if (persistedState?.wallet && persistedState.wallet.network === currentState.network) {
           let rehydratedWallet = rehydrateWallet(persistedState.wallet);
           returnedState.wallet = rehydratedWallet;
         }
-        if (persistedState.authToken && persistedState.wallet.network === currentState.network) {
+        if (persistedState?.authToken && persistedState.wallet?.network === currentState.network) {
           returnedState.authToken = persistedState.authToken;
         }
 

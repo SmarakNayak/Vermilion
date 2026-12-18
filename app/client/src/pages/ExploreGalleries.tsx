@@ -1,3 +1,9 @@
+import { useGallerySeed } from "../hooks/useGallerySeed";
+import { useMemo } from "react";
+import { useLoaderData } from "react-router";
+import { galleries as loadRoute } from "../navigation/loaders.server";
+export const loader = loadRoute;
+
 import { useState } from 'react';
 import styled from 'styled-components';
 import theme from '../styles/theme';
@@ -11,33 +17,25 @@ import GridToggle from '../components/grid/GridToggle';
 import { NumberToggleContainer, Switch, SwitchCircle, SwitchLabel } from '../components/grid/GridControls';
 import DropdownCustom from '../components/DropdownCustom';
 import Spinner from '../components/Spinner';
-import { Effect, Stream, Option } from 'effect';
+import { Effect, Stream, Option, Schema } from 'effect';
 import { Atom, useAtom, Result, useAtomRefresh } from '@effect-atom/atom-react';
 import { rustClientRuntime, RustClientService } from '../atoms/rustAtoms';
 import type { GallerySortBy } from '../api/rustClient/RustClient';
 import { useScrollBottom } from '../hooks/useScrollBottom';
 
 const sortAtom = Atom.make<typeof GallerySortBy.Type>('newest');
-// Single fetch Atom (not-used, leaving here as a reference)
-const galleryInscriptionsAtom = rustClientRuntime.atom((get) => {
-  const sortBy = get(sortAtom);
-  return Effect.gen(function* () {
-    const rustClient = yield* RustClientService;
-    return yield* rustClient["GET/gallery_inscriptions"]({ sort_by: sortBy });
-  }).pipe(
-    //all errors are unexpected here, so model them as defects
-    Effect.catchAll((error) => {
-      return Effect.die(error);
-    }),
-  );
-});
+import { FullMetadata } from "../api/rustClient/RustClient";
+
 // Pull-based Atom family for infinite scroll
-const galleryInscriptionsPullAtomFamily = Atom.family((sortBy: typeof GallerySortBy.Type) =>
+const makeGalleryPull = (sortBy: typeof GallerySortBy.Type, initial: readonly FullMetadata[], page: number) =>
   rustClientRuntime.pull((get) => {
     //const sortBy = get(sortAtom);
     // Create a stream that yields paginated results
     return Stream.unfoldEffect(0, (page_number) =>
       Effect.gen(function* () {
+        if (page_number === 0 && sortBy === "newest") {
+          return initial.length ? Option.some([initial, page] as const) : Option.none();
+        }
         const rustClient = yield* RustClientService;
         const result = yield* rustClient["GET/gallery_inscriptions"]({
           sort_by: sortBy,
@@ -53,15 +51,18 @@ const galleryInscriptionsPullAtomFamily = Atom.family((sortBy: typeof GallerySor
       Stream.takeUntil((chunk) => chunk.length < 20), // Stop after emitting partial chunk
       Stream.flatMap(Stream.fromIterable), // Return array instead of array of arrays
     );
-  })
-);
+  });
 
 const ExploreGalleries = () => {
   const [numberVisibility, setNumberVisibility] = useState(true);
   const [zoomGrid, setZoomGrid] = useState(true);
 
   const [selectedSortOption, setSelectedSortOption] = useAtom(sortAtom);
-  const galleryInscriptionsPullAtom = galleryInscriptionsPullAtomFamily(selectedSortOption);
+  const data = useLoaderData<typeof loader>();
+  const initial = useMemo(() => Schema.decodeUnknownSync(Schema.Array(FullMetadata))(data.items), [data]);
+  const pull = useMemo(() => makeGalleryPull(selectedSortOption,
+    initial, data.page ?? 1), [data, selectedSortOption]);
+  const galleryInscriptionsPullAtom = useGallerySeed(pull, initial);
   const [galleryInscriptionsResult, pullMoreGalleryInscriptions] = useAtom(galleryInscriptionsPullAtom);
 
   useScrollBottom(pullMoreGalleryInscriptions);
@@ -175,6 +176,7 @@ const ExploreGalleries = () => {
                           <GridItemContainer
                             collection={entry.collection_name}
                             collection_symbol={entry.collection_symbol}
+                            content_type={entry.content_type}
                             content_length={entry.content_length}
                             id={entry.id}
                             is_boost={entry.delegate}
@@ -222,7 +224,7 @@ const MainContainer = styled.div`
   }
 `;
 
-const PageText = styled.p`
+const PageText = styled.h1`
   font-family: ${theme.typography.fontFamilies.bold};
   font-size: 1.5rem;
   line-height: 2rem;

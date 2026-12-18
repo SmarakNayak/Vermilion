@@ -1,4 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import { useLoaderData } from "react-router";
+import { useGridApi } from "../hooks/usePagedRows";
+import { block as loadRoute } from "../navigation/loaders.server";
+export const loader = loadRoute(false);
+
+import React, { useState } from 'react';
 import { useParams, Link } from "react-router-dom";
 import { theme } from '../styles/theme';
 
@@ -14,7 +19,6 @@ import {
   HorizontalDivider,
 } from '../components/grid/Layout';
 import GridControls from '../components/grid/GridControls';
-import { GridHeaderSkeleton } from '../components/grid/GridHeaderSkeleton';
 import MainText from '../components/common/text/MainText';
 import InfoText from '../components/common/text/InfoText';
 import Stack from '../components/Stack';
@@ -35,43 +39,16 @@ import {
 } from '../utils/format';
 
 const Block = () => {
-  const [baseApi, setBaseApi] = useState(null); 
   let { number } = useParams();
   const [numberVisibility, setNumberVisibility] = useState(true);
   const [filterVisibility, setFilterVisibility] = useState(false);
-  const [blockStats, setBlockStats]  = useState(null); 
   const [zoomGrid, setZoomGrid] = useState(true);
-  const [loading, setLoading] = useState(true);
   
   const [selectedSortOption, setSelectedSortOption] = useState('newest');
-  const [selectedFilterOptions, setSelectedFilterOptions] = useState({"Content Type": ["image"], "Satributes": [], "Charms":[]});
+  const [selectedFilterOptions, setSelectedFilterOptions] = useState({"Content Type": [], "Satributes": [], "Charms":[]});
+  const baseApi = useGridApi(selectedSortOption, selectedFilterOptions);
+  const { stats: blockStats } = useLoaderData();
 
-  //1. Get block statistics
-  useEffect(() => {
-    const fetchContent = async () => {
-      setLoading(true);
-      const response = await fetch("/api/block_statistics/" + number);
-      let json = await response.json();
-      setBlockStats(json);
-      setLoading(false);
-    }
-    fetchContent();
-  },[number]);
-
-  //2. get endpoint
-  useEffect(() => {
-    let query_string = "/api/inscriptions_in_block/" + number + "?sort_by=" + selectedSortOption;
-    if (selectedFilterOptions["Content Type"] !== undefined && selectedFilterOptions["Content Type"].length > 0) {
-      query_string += "&content_types=" + selectedFilterOptions["Content Type"].toString();
-    }
-    if (selectedFilterOptions["Satributes"] !== undefined && selectedFilterOptions["Satributes"].length > 0) {
-      query_string += "&satributes=" + selectedFilterOptions["Satributes"].toString();
-    }
-    if (selectedFilterOptions["Charms"] !== undefined && selectedFilterOptions["Charms"].length > 0) {
-      query_string += "&charms=" + selectedFilterOptions["Charms"].toString();
-    }
-    setBaseApi(query_string);
-  },[number, selectedSortOption, selectedFilterOptions]);
 
   // function to toggle visibility of inscription numbers
   const toggleNumberVisibility = () => {
@@ -96,37 +73,27 @@ const Block = () => {
 
   return (
     <PageContainer>
-      {loading ? (
-        <GridHeaderSkeleton 
-          pageType={'Block'} 
-          hasDescription={false} 
-          numTags={5}
-        />
-      ) : (
-        <>
-          <HeaderContainer>
-            <MainContentStack>
-              <InfoText>Block</InfoText>
-              <DetailsStack>
-                <ImageContainer>
-                  <InscriptionIcon endpoint={"/bun/block_icon/"+number} useBlockIconDefault={true} size={'8rem'} />
-                </ImageContainer>
-                <Stack gap={'.5rem'}>
-                  <MainText>{addCommas(number)}</MainText>
-                  <InfoText>Created {formatTimestampMs(blockStats?.block_timestamp)}</InfoText>
-                </Stack>
-              </DetailsStack>
-            </MainContentStack>
-          </HeaderContainer>
-          <RowContainer style={{gap: '.5rem', flexFlow: 'wrap'}}>
-            <Tag isLarge={true} value={blockStats?.block_inscription_count ? addCommas(blockStats?.block_inscription_count) : 0} category={'Inscriptions'} />
-            <Tag isLarge={true} value={blockStats?.block_tx_count ? addCommas(blockStats?.block_tx_count) : 0} category={'Transactions'} />
-            <Tag isLarge={true} value={blockStats?.block_size ? shortenBytesString(blockStats.block_size) : 0} category={'Size'} />
-            <Tag isLarge={true} value={blockStats?.block_volume ? formatSatsString(blockStats.block_volume) : "0 BTC"} category={'Traded Volume'} />
-            <Tag isLarge={true} value={blockStats?.block_fees ? formatSatsString(blockStats.block_fees) : "0 BTC"} category={'Total Fees'} />
-          </RowContainer>
-        </>
-      )}
+      <HeaderContainer>
+        <MainContentStack>
+          <InfoText>Block</InfoText>
+          <DetailsStack>
+            <ImageContainer>
+              <InscriptionIcon endpoint={"/bun/block_icon/"+number} useBlockIconDefault={true} size={'8rem'} />
+            </ImageContainer>
+            <Stack gap={'.5rem'}>
+              <MainText as="h1">{addCommas(number)}</MainText>
+              <InfoText>Created {formatTimestampMs(blockStats?.block_timestamp)}</InfoText>
+            </Stack>
+          </DetailsStack>
+        </MainContentStack>
+      </HeaderContainer>
+      <RowContainer style={{gap: '.5rem', flexFlow: 'wrap'}}>
+        <Tag isLarge={true} value={blockStats?.block_inscription_count ? addCommas(blockStats?.block_inscription_count) : 0} category={'Inscriptions'} />
+        <Tag isLarge={true} value={blockStats?.block_tx_count ? addCommas(blockStats?.block_tx_count) : 0} category={'Transactions'} />
+        <Tag isLarge={true} value={blockStats?.block_size ? shortenBytesString(blockStats.block_size) : 0} category={'Size'} />
+        <Tag isLarge={true} value={blockStats?.block_volume ? formatSatsString(blockStats.block_volume) : "0 BTC"} category={'Traded Volume'} />
+        <Tag isLarge={true} value={blockStats?.block_fees ? formatSatsString(blockStats.block_fees) : "0 BTC"} category={'Total Fees'} />
+      </RowContainer>
       <HorizontalDivider></HorizontalDivider>
       <GridControls 
         filterVisibility={filterVisibility} 

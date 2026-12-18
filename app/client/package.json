@@ -4,22 +4,26 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "bun --hot devServer.js",
-    "dev:local-social": "bun --hot devServer.js --local-social",
+    "dev": "react-router dev",
+    "dev:local-social": "LOCAL_SOCIAL=1 react-router dev",
     "postinstall": "cd ../shared && bun install",
-    "build": "bun install && bun build.js",
-    "check": "bun tsc --noEmit",
-    "generate-rust-client": "bash scripts/generate-rust-client.sh"
+    "build": "react-router build",
+    "test:ssr": "NODE_ENV=production bun test tests/ssr.test.ts",
+    "check": "react-router typegen && bun tsc --noEmit",
+    "generate-rust-client": "bash scripts/generate-rust-client.sh",
+    "start": "NODE_ENV=production bun server.ts"
   },
   "dependencies": {
     "@bitcoinerlab/secp256k1": "^1.2.0",
     "@effect-atom/atom-react": "^0.1.17",
+    "@effect/platform": "0.90.3",
+    "@emotion/is-prop-valid": "1.2.2",
     "@hookform/resolvers": "^5.2.1",
     "@radix-ui/react-toast": "^1.2.14",
     "@radix-ui/react-tooltip": "^1.2.4",
     "bitcoinjs-lib": "^6.1.7",
     "ecpair": "^3.0.0",
-    "esbuild-plugin-polyfill-node": "^0.3.0",
+    "effect": "3.17.7",
     "jsontokens": "^4.0.1",
     "jwt-decode": "^4.0.0",
     "posthog-js": "^1.245.0",
@@ -30,16 +34,24 @@
     "react-ga4": "^2.1.0",
     "react-hook-form": "^7.62.0",
     "react-infinite-scroll-component": "^6.1.0",
-    "react-router-dom": "^6.14.2",
+    "react-router": "7.18.8",
+    "react-router-dom": "7.18.8",
     "sonner": "^2.0.7",
     "styled-components": "^6.0.4",
     "zustand": "^5.0.3"
   },
   "devDependencies": {
+    "@babel/core": "7.29.20",
+    "@react-router/dev": "7.18.8",
+    "@react-router/node": "7.18.8",
     "@tim-smart/openapi-gen": "^0.4.13",
+    "@types/babel__core": "7.20.5",
     "@types/bun": "latest",
     "@types/react": "^19",
-    "@types/react-dom": "^19"
+    "@types/react-dom": "^19",
+    "babel-plugin-styled-components": "2.4.0",
+    "vite": "7.3.8",
+    "vite-plugin-node-polyfills": "0.28.0"
   },
   "peerDependencies": {
     "typescript": "^5"

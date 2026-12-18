@@ -1,17 +1,17 @@
+import { useLoaderData } from "react-router";
+import { collections as loadRoute } from "../navigation/loaders.server";
+export const loader = loadRoute;
+
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
-const ReactGA = require('react-ga4').default;
+import ReactGA from 'react-ga4';
 import CollectionsTable from '../components/CollectionsTable';
 import OnChainCollectionsTable from '../components/OnChainCollectionsTable';
 import { FileUploadIcon, InfoCircleIcon, LockIcon } from '../components/common/Icon';
 import theme from '../styles/theme';
 
 const ExploreCollections = () => {
-  const [baseApi, setBaseApi] = useState(null); 
-  const [selectedSortOption, setSelectedSortOption] = useState('newest');
-  const [selectedFilterOptions, setSelectedFilterOptions] = useState({"Content Type": ["image"], "Satributes": [], "Charms":[]});
-  const [activeTab, setActiveTab] = useState('Offchain');
-
+  const activeTab = useLoaderData().onchain ? "Onchain" : "Offchain";
   // record event in GA
   useEffect(() => {
     ReactGA.send({
@@ -20,26 +20,6 @@ const ExploreCollections = () => {
     });
   }, [])
 
-  //Get inscriptions endpoint
-  useEffect(() => {
-    let query_string = "/api/inscriptions?sort_by=" + selectedSortOption;
-    if (selectedFilterOptions["Content Type"] !== undefined && selectedFilterOptions["Content Type"].length > 0) {
-      query_string += "&content_types=" + selectedFilterOptions["Content Type"].toString();
-    }
-    if (selectedFilterOptions["Satributes"] !== undefined && selectedFilterOptions["Satributes"].length > 0) {
-      query_string += "&satributes=" + selectedFilterOptions["Satributes"].toString();
-    }
-    if (selectedFilterOptions["Charms"] !== undefined && selectedFilterOptions["Charms"].length > 0) {
-      query_string += "&charms=" + selectedFilterOptions["Charms"].toString();
-    }
-    setBaseApi(query_string);
-  },[selectedSortOption, selectedFilterOptions]);
-
-    // function to update active tab
-    const handleTabClick = (tabName) => {
-      setActiveTab(tabName);
-    };
-
   return (
     <MainContainer>
       <LinkContainer>
@@ -47,14 +27,14 @@ const ExploreCollections = () => {
         <VerticalDivider />
         <ButtonContainer>
           <TabButton 
-            onClick={() => handleTabClick('Offchain')}
+            href="/explore/collections"
             isActive={activeTab === 'Offchain'}
           >
             <FileUploadIcon size={'1.25rem'} />
             Offchain
           </TabButton>
           <TabButton 
-            onClick={() => handleTabClick('Onchain')}
+            href="/explore/collections?tab=onchain"
             isActive={activeTab === 'Onchain'}
           >
             <LockIcon size={'1.25rem'} />
@@ -62,25 +42,6 @@ const ExploreCollections = () => {
           </TabButton>
         </ButtonContainer>
       </LinkContainer>
-      {/* <RowContainer style={{justifyContent: 'space-between'}}>
-        <PageText>Collections</PageText>
-        <ButtonContainer>
-          <TabButton 
-            onClick={() => handleTabClick('Offchain')}
-            isActive={activeTab === 'Offchain'}
-          >
-            <FileUploadIcon size={'1.25rem'} color={activeTab === 'Offchain' ? theme.colors.background.verm : theme.colors.text.tertiary} />
-            Offchain
-          </TabButton>
-          <TabButton 
-            onClick={() => handleTabClick('Onchain')}
-            isActive={activeTab === 'Onchain'}
-          >
-            <LockIcon size={'1.25rem'} color={activeTab === 'Onchain' ? theme.colors.background.verm : theme.colors.text.tertiary} />
-            Onchain
-          </TabButton>
-        </ButtonContainer>
-      </RowContainer> */}
       <Divider />
       {activeTab === 'Offchain' && (
         <ExploreContainer>
@@ -149,7 +110,7 @@ const VerticalDivider = styled.div`
   border-right: 1px solid ${theme.colors.border};
 `;
 
-const PageText = styled.p`
+const PageText = styled.h1`
   font-family: ${theme.typography.fontFamilies.bold};
   font-size: 1.5rem;
   line-height: 2rem;
@@ -167,7 +128,8 @@ const ButtonContainer = styled.div`
   gap: .25rem;
 `;
 
-const TabButton = styled.button`
+const TabButton = styled.a`
+  text-decoration: none;
   border: none;
   padding: 0 .75rem;
   height: 2rem;

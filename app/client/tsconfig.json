@@ -1,4 +1,5 @@
 {
+  "exclude": ["node_modules", "build", ".react-router"],
   "compilerOptions": {
     // Environment setup & latest features
     "lib": ["esnext", "dom"],

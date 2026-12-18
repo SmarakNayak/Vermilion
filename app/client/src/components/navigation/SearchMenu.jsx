@@ -214,7 +214,7 @@ const SearchMenu = ({ isOpen, closeMenu }) => {
         ) : (
           <LinkSection>
             <MenuListItem
-              link={`/search/${searchInput}`}
+              link={`/search/${encodeURIComponent(searchInput)}`}
               action={closeMenu}
               icon={SparklesIcon}
               isStandard={false}

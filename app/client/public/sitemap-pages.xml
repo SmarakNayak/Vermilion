@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://vermilion.place/</loc></url>
+  <url><loc>https://vermilion.place/discover</loc></url>
+  <url><loc>https://vermilion.place/explore/inscriptions</loc></url>
+  <url><loc>https://vermilion.place/explore/blocks</loc></url>
+  <url><loc>https://vermilion.place/explore/collections</loc></url>
+  <url><loc>https://vermilion.place/explore/collections?tab=onchain</loc></url>
+  <url><loc>https://vermilion.place/explore/galleries</loc></url>
+  <url><loc>https://vermilion.place/search</loc></url>
+  <url><loc>https://vermilion.place/terms</loc></url>
+  <url><loc>https://vermilion.place/privacy</loc></url>
+</urlset>

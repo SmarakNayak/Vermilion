@@ -1,0 +1,10 @@
+[Unit]
+Description=Generate public Vermilion sitemaps
+After=network.target bun.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+Nice=15
+WorkingDirectory=/home/ubuntu/Vermilion/app/server
+ExecStart=/home/ubuntu/.bun/bin/bun src/sitemaps.ts

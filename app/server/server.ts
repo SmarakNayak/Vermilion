@@ -1,7 +1,7 @@
 import db from './src/db';
 import bundexer from './src/bundexer';
 import { renderContent, browserPool } from './src/puppeteer';
-import { addInscriptionPreviewsToHtml, renderInscriptionCard } from './src/ssr';
+import { renderInscriptionCard } from './src/ssr';
 import { broadcastTx } from './src/mempool';
 import { Authenticator } from './src/authenticator';
 import { ServerLive } from './src/effectServer/effectServer';
@@ -44,18 +44,6 @@ const server = Bun.serve({
       });
       return new Response(card, {
         headers: { 'Content-Type': 'image/png' },
-      });
-    },
-    // ssr routes
-    '/ssr/inscription/:number': async (req: any) => {
-      let metadata =  await fetch(apiBaseUrl + "/api/inscription_metadata_number/" + req.params.number);
-      let metadataJson: any = await metadata.json();
-      let hydratedHtml = await addInscriptionPreviewsToHtml({ 
-        inscriptionMetadata: metadataJson,
-        host: req.headers.get('host') as string,
-      });
-      return new Response(hydratedHtml, {
-        headers: { 'Content-Type': 'text/html' },
       });
     },
     // social routes

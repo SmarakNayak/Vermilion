@@ -1,8 +1,12 @@
+import content from "../../public/assets/verm_terms.md?raw";
+import { simple as loadRoute } from "../navigation/loaders.server";
+export const loader = loadRoute("Terms and Conditions");
+
 import { LegalDocument } from '../components/LegalDocument';
 
 const Terms = () => (
   <LegalDocument
-    src="/assets/verm_terms.md"
+    content={content}
     title="Terms and Conditions"
     sectionHeaders={[
       'Interpretation and Definitions',

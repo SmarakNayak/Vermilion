@@ -1,8 +1,12 @@
+import content from "../../public/assets/verm_privacy.md?raw";
+import { simple as loadRoute } from "../navigation/loaders.server";
+export const loader = loadRoute("Privacy Policy");
+
 import { LegalDocument } from '../components/LegalDocument';
 
 const Privacy = () => (
   <LegalDocument
-    src="/assets/verm_privacy.md"
+    content={content}
     title="Privacy Policy"
     sectionHeaders={[
       'Interpretation and Definitions',

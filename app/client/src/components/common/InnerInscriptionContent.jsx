@@ -77,6 +77,7 @@ const InnerInscriptionContent = ({
           <ImageContainer 
             src={blobUrl} 
             alt={`Inscription ${number}`}
+            loading={serverHTML ? "lazy" : undefined}
             onLoad={() => setIsLoading(false)}
             style={{ display: isLoading ? 'none' : 'block' }}
             useFeedStyles={useFeedStyles}

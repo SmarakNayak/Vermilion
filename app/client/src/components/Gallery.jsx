@@ -1,19 +1,10 @@
-import React, { useState, useEffect, ChangeEvent } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import GridItemContainer from './GridItemContainer';
 
 const Gallery = (props) => {
-  const [inscriptions, setInscriptions] = useState([]);
-
-  // Update inscriptionList
-  useEffect(() => {
-    if(props?.inscriptionList===undefined || props.inscriptionList.length<1) {
-      setInscriptions([]);
-    } else {
-      setInscriptions(props.inscriptionList)
-    }
-  },[props.inscriptionList])
+  const inscriptions = props.inscriptionList ?? [];
 
   return(
     <GridContainer zoomGrid={props.zoomGrid}>
@@ -22,6 +13,7 @@ const Gallery = (props) => {
           <GridItemContainer 
             collection={entry.collection_name} 
             collection_symbol={entry.collection_symbol} 
+            content_type={entry.content_type}
             content_length={entry.content_length}
             id={entry.id} 
             is_boost={entry.delegate}

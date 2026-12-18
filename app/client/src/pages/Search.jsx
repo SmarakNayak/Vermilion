@@ -1,5 +1,9 @@
+import { useLoaderData, useLocation, useNavigation } from "react-router";
+import { search as loadRoute } from "../navigation/loaders.server";
+export const loader = loadRoute;
+
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import styled from 'styled-components';
 import Gallery from '../components/Gallery';
 import Stack from '../components/Stack';
@@ -13,129 +17,65 @@ import { DotGridIcon, EraseIcon, EyeIcon, GridIcon, SearchIcon, UploadIcon } fro
 import theme from '../styles/theme';
 
 const Search = () => {
-  let { query } = useParams();
+  const { query } = useParams();
+  const { state } = useLocation();
+  const navigation = useNavigation();
   const navigate = useNavigate();
+  const { items } = useLoaderData();
   const [numberVisibility, setNumberVisibility] = useState(true);
-  const [inscriptionList, setInscriptionList] = useState([]);
-  const [searchInput, setSearchInput] = useState("");
-  const [lastSearch, setlastSearch] = useState("");
-  const [image, setImage] = useState();
+  const [inscriptionList, setInscriptionList] = useState(items);
+  const [searchInput, setSearchInput] = useState(query ?? "");
   const [isError, setIsError] = useState(false);
-  const [errorMsg, setErrorMsg] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [firstLoad, setFirstLoad] = useState(true);
+  const [imageName, setImageName] = useState(null);
+  const [uploading, setUploading] = useState(false);
   const [zoomGrid, setZoomGrid] = useState(true);
+  const fileInputRef = useRef(null);
+  const upload = useRef(null);
+  const isLoading = uploading || navigation.state === "loading";
+  const firstLoad = !query && !imageName && !isLoading;
 
+  // Moving from a text query to /search remounts the route. Keep the result
+  // in that history entry, without storing the uploaded file. Restore it after
+  // hydration because the server cannot read browser history on a reload.
   useEffect(() => {
-    if(query !== undefined && query !== searchInput) {
-      // console.log(query_string); // Query string for debugging - not visible in console
-      //path different to search input - start search
-      setFirstLoad(false);
-      // console.log("path different to search input"); // Debugging - not visible in console
-      setSearchInput(query);
-      submitSearch(query);
-    } else {
-      //path same as search input - do nothing
-      // console.log("path same as search input"); // Debugging - not visible in console
-    }
-  },[query])
-
-  const handleTextChange = (e) => {
-    e.preventDefault();
-    setSearchInput(e.target.value);
+    setImageName(state?.imageSearch?.name ?? null);
+    setInscriptionList(state?.imageSearch?.items ?? items);
+    setSearchInput(query ?? "");
     setIsError(false);
+    return () => upload.current?.abort();
+  }, [state, items, query]);
+
+  const submitSearch = (term) => {
+    if (!term.trim()) return setIsError(true);
+    upload.current?.abort();
+    setIsError(false);
+    navigate("/search/" + encodeURIComponent(term.trim()));
   };
 
-  const handleSearchButtonClick = (searchTerm) => {
-    setSearchInput(searchTerm); // Update the input with the search term
-    submitSearch(searchTerm); // Programmatically submit the search
-  };
-  
-  const submitSearch = async (searchTerm) => {
-    if (searchTerm.trim() === "") {
-      setIsError(true); // Set error state if input is blank
-    } else {
-      setFirstLoad(false);
-      setImage(undefined);
-      setlastSearch(searchTerm);
-      await fetchTextSearch(searchTerm); // Assuming fetchTextSearch can optionally take a searchTerm
-      setIsError(false); // Reset error state on valid submission
+  const onImageChange = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    event.target.value = "";
+    upload.current?.abort();
+    const controller = new AbortController();
+    upload.current = controller;
+    setUploading(true);
+    setIsError(false);
+    try {
+      const response = await fetch("/search_api/search_by_image?n=48", {
+        method: "POST", body: file, signal: controller.signal
+      });
+      if (!response.ok) throw new Error("Image search failed");
+      const matches = await response.json();
+      if (!Array.isArray(matches)) throw new Error("Expected search results");
+      if (!controller.signal.aborted) {
+        navigate("/search", { state: { imageSearch: { name: file.name, items: matches } } });
+      }
+    } catch {
+      if (!controller.signal.aborted) setIsError(true);
+    } finally {
+      if (upload.current === controller) setUploading(false);
     }
-  };
-
-  // Modify handleTextSubmit to use submitSearch
-  const handleTextSubmit = (e) => {
-    e.preventDefault();
-    submitSearch(searchInput);
-  };
-
-  const handleKeyPress = (e) => {
-    if (e.key === 13) {
-    }
-  }
-
-  // Adjusted fetchTextSearch to optionally take a searchTerm and use it
-  const fetchTextSearch = async (searchTerm = searchInput) => {
-    setIsLoading(true); // Start loading
-    const response = await fetch("/search_api/search/" + searchTerm + "?n=48");
-    let json = await response.json();
-    setInscriptionList(json);
-    setIsLoading(false); // End loading
-    navigate(`/search/${searchTerm}`);
-  };
-
-  // function to toggle visibility of inscription numbers
-  const toggleNumberVisibility = () => {
-    setNumberVisibility(!numberVisibility);
-  };
-
-  const toggleGridType = () => {
-    setZoomGrid(!zoomGrid);
-  };
-
-  const fileInputRef = useRef(null); // Create a ref for the file input
-
-  const handleFileButtonClick = () => {
-    fileInputRef.current.click(); // Programmatically click the hidden file input
-  };
-
-  // Modified to set image and run search (no submit button)
-
-  const onImageChange = (e) => {
-    setFirstLoad(false);
-    setImage(...e.target.files) 
-    fetchImageSearch(...e.target.files);
-    setSearchInput(""); // Clear search input when image search is run
-    e.target.value = null;
-  };
-
-  const fetchImageSearch = async (file) => {
-    setIsLoading(true); // Start loading
-    const requestOptions = {
-      method: 'POST',
-      body: file
-    };
-    const response = await fetch('/search_api/search_by_image?n=48', requestOptions)
-    if (response.status != 200) {
-      setIsError(true);
-      setErrorMsg(response.statusText);
-      setIsLoading(false);
-      clearSearch();
-    } else {
-      let json = await response.json();
-      setIsError(false);
-      setInscriptionList(json);
-      setIsLoading(false); // End loading
-      navigate(`/search`);
-    }
-  };
-
-  const clearSearch = () => {
-    setInscriptionList([]);
-    setSearchInput("");
-    setlastSearch("");
-    setImage(undefined); // Clear image if used
-    navigate(`/search`);
   };
 
   const handleSortOptionChange = (option) => {
@@ -169,10 +109,10 @@ const Search = () => {
       </RowContainer>
       <HorizontalDivider></HorizontalDivider>
       <RowContainer style={{gap: '0.75rem'}}>
-        <IconButton onClick={toggleNumberVisibility}>
+        <IconButton onClick={() => setNumberVisibility(value => !value)}>
           <EyeIcon size={'1.25rem'} color={numberVisibility ? theme.colors.text.primary : theme.colors.text.secondary}></EyeIcon>
         </IconButton>
-        <IconButton onClick={toggleGridType}>
+        <IconButton onClick={() => setZoomGrid(value => !value)}>
           {zoomGrid ? (
             <GridIcon size={'1.25rem'} color={theme.colors.text.primary} />
           ) : (
@@ -181,12 +121,17 @@ const Search = () => {
         </IconButton>
         <SearchContainer>
           <SearchIcon size={'1.25rem'} color={theme.colors.text.secondary}></SearchIcon>
-          <form onSubmit={handleTextSubmit}>
+          <form onSubmit={event => {
+            event.preventDefault();
+            submitSearch(searchInput);
+          }}>
             <SearchInput 
               placeholder='Search for inscriptions'
               type='text'
-              onChange={handleTextChange}
-              onKeyDown={handleKeyPress}
+              onChange={event => {
+                setSearchInput(event.target.value);
+                setIsError(false);
+              }}
               value={searchInput}
               isError={isError}
             />
@@ -195,13 +140,12 @@ const Search = () => {
         <Stack horizontal={true} style={{gap: '0.75rem', justifyContent: 'flex-end'}}>
           <input 
             type="file" 
-            multiple 
             accept='image/*' 
             onChange={onImageChange}
             style={{ display: 'none' }} // Hide the file input
             ref={fileInputRef} // Attach the ref
           />
-          <IconButton onClick={handleFileButtonClick}>
+          <IconButton onClick={() => fileInputRef.current?.click()}>
             <UploadIcon size={'1.25rem'} color={theme.colors.text.primary}></UploadIcon>
           </IconButton>
           <SortbyDropdown 
@@ -218,11 +162,11 @@ const Search = () => {
             Type something or upload an image to find similar inscriptions. Try with one of these keywords:
           </InfoText>
           <RowContainer style={{gap: '0.75rem', flexWrap: 'wrap', maxWidth: '30rem'}}>
-            <SearchButton onClick={() => handleSearchButtonClick('running bitcoin')}>running bitcoin</SearchButton>
-            <SearchButton onClick={() => handleSearchButtonClick('messi')}>messi</SearchButton>
-            <SearchButton onClick={() => handleSearchButtonClick('world peace')}>world peace</SearchButton>
-            <SearchButton onClick={() => handleSearchButtonClick('cordyceps')}>cordyceps</SearchButton>
-            <SearchButton onClick={() => handleSearchButtonClick('free ross')}>free ross</SearchButton>
+            <SearchButton onClick={() => submitSearch('running bitcoin')}>running bitcoin</SearchButton>
+            <SearchButton onClick={() => submitSearch('messi')}>messi</SearchButton>
+            <SearchButton onClick={() => submitSearch('world peace')}>world peace</SearchButton>
+            <SearchButton onClick={() => submitSearch('cordyceps')}>cordyceps</SearchButton>
+            <SearchButton onClick={() => submitSearch('free ross')}>free ross</SearchButton>
           </RowContainer>
         </Stack>
       )}
@@ -243,8 +187,8 @@ const Search = () => {
         <>
           <RowContainer style={{justifyContent: 'flex-start', alignItems: 'center', margin: '0.5rem 0'}}>
             <Stack horizontal={true} center={true} style={{gap: '.5rem', flexWrap: 'wrap'}}>
-              <SummaryText>{`Showing top results for "${image ? image.name : lastSearch}"`}</SummaryText>
-              <ClearButton onClick={clearSearch}>
+              <SummaryText>{`Showing top results for "${imageName ?? query}"`}</SummaryText>
+              <ClearButton onClick={() => navigate("/search")}>
                 Clear
               </ClearButton>
             </Stack>
@@ -266,7 +210,7 @@ const RowContainer = styled.div`
   width: 100%;
 `;
 
-const PageText = styled.p`
+const PageText = styled.h1`
   font-family: ${theme.typography.fontFamilies.bold};
   font-size: 1.5rem;
   line-height: 2rem;

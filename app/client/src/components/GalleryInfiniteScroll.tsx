@@ -1,53 +1,24 @@
-import React, { useState, useEffect } from 'react';
-import styled, { keyframes } from 'styled-components';
+import { usePagedRows } from "../hooks/usePagedRows";
+import type { FullMetadata } from "../api/rustClient/RustClient";
+import styled from 'styled-components';
 import GridItemContainer from './GridItemContainer';
 import InfiniteScroll from 'react-infinite-scroll-component';
 import Spinner from './Spinner';
 import theme from '../styles/theme';
 import { ImageBadgeIcon } from './common/Icon';
 
+type GridRow = FullMetadata & { off_chain_metadata?: { name?: string } };
+
 interface GalleryInfiniteScrollProps {
-  baseApi: string | null;
+  baseApi: string;
   isCollectionPage?: boolean;
   numberVisibility: boolean;
   zoomGrid: boolean;
 }
 
 const GalleryInfiniteScroll = ({ baseApi, isCollectionPage, numberVisibility, zoomGrid }: GalleryInfiniteScrollProps) => {
-  const [inscriptions, setInscriptions] = useState<any>([]);
-  const [hasMore, setHasMore] = useState(true);
-  const [pageSize, setPageSize] = useState(24);
-  const [nextPageNo, setNextPageNo] = useState(0);
-
-  //Update inscriptionList
-  useEffect(() => {
-    setInscriptions([]);
-    setNextPageNo(0);
-    fetchInital();
-  },[baseApi])
-
-  const fetchInital = async () => {
-    if (!baseApi) return;
-    const query_string = baseApi + "&page_size=" + pageSize + "&page_number=0";
-    // console.log(query_string); // Query string for debugging - not visible in console
-    const response = await fetch(query_string);
-    const newInscriptions = await response.json();
-
-    setInscriptions(newInscriptions);
-    setHasMore(newInscriptions?.length === pageSize);
-    setNextPageNo(1);
-  }
-
-  const fetchData = async () => {
-    const query_string = baseApi + "&page_size=" + pageSize + "&page_number=" + nextPageNo;
-    // console.log(query_string); // Query string for debugging - not visible in console
-    const response = await fetch(query_string);
-    const newInscriptions = await response.json();
-
-    setInscriptions([...inscriptions, ...newInscriptions]);
-    setHasMore(newInscriptions?.length === pageSize);
-    setNextPageNo(nextPageNo+1);
-  };
+  const { items: inscriptions, hasMore, fetchData, failed } = usePagedRows<GridRow>(baseApi);
+  if (failed && !inscriptions.length) return <p>Could not load inscriptions. Please try again.</p>;
 
   return(
     <>
@@ -72,14 +43,15 @@ const GalleryInfiniteScroll = ({ baseApi, isCollectionPage, numberVisibility, zo
       >
         <GridContainer zoomGrid={zoomGrid}>
           {inscriptions.map(
-              (entry: any) => 
+              (entry) =>
                 <GridItemContainer 
                   collection={entry.collection_name} 
                   collection_symbol={entry.collection_symbol}
+                  content_type={entry.content_type}
                   content_length={entry.content_length}
                   id={entry.id} 
                   is_boost={entry.delegate}
-                  is_child={entry.parents.length > 0}
+                  is_child={entry.parents?.length > 0}
                   is_recursive={entry.is_recursive}
                   isCollectionPage={isCollectionPage}
                   item_name={entry.off_chain_metadata?.name}
@@ -91,6 +63,7 @@ const GalleryInfiniteScroll = ({ baseApi, isCollectionPage, numberVisibility, zo
           )}
         </GridContainer>
       </InfiniteScroll>
+      {failed && <p>Could not load more inscriptions.</p>}
     </>
   )
 }

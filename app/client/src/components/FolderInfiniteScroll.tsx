@@ -1,6 +1,6 @@
 import { GridContainer } from "./GalleryInfiniteScroll";
 import { foldersAtomFamily } from "../atoms/familyAtomics";
-import { useAtomValue, Result, useAtomSet } from "@effect-atom/atom-react";
+import { Result, useAtomSet } from "@effect-atom/atom-react";
 ////////////////////////////////////////////////////////////////
 import theme from '../styles/theme';
 import styled from 'styled-components';
@@ -13,10 +13,11 @@ import {
   InfoContainer
 } from './common/GridItemStyles';
 import { PlaylistPreviewSchema } from '../../../shared/types/playlist';
-import type { Schema } from 'effect/Schema';
+import * as S from "effect/Schema";
+import { useRouteAtom } from "../hooks/useRouteAtom";
 import { EditIcon, FolderIcon, ImageBadgeIcon } from './common/Icon';
 import { EmptyStateContainer } from "./GalleryInfiniteScroll";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { AuthSocialClient, getErrorMessage } from "../api/EffectApi";
 import { toast } from "sonner";
 import { Cause, Exit } from "effect";
@@ -58,56 +59,27 @@ const HoverableItemContainer = styled(ItemContainer)`
   }
 `;
 
-const FrontPreview = styled.img<{ renderedSrc: string }>`
-  //style
-  border-radius: 12px;
-  border: 1px solid #E9E9E9;
-  background: url(${props => props.renderedSrc}) lightgray 50% / cover no-repeat;
-  box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.09);
-  // stack effect
+const Preview = styled.img`
+  position: absolute;
   height: 70%;
   aspect-ratio: 1 / 1;
-  z-index: 3;
-  position: absolute;
-  transform: scale(1) translate(0%, 5%);
-`
-
-const MidPreview = styled.img<{ renderedSrc: string }>`
-  //style
+  object-fit: cover;
+  background: lightgray;
   border-radius: 12px;
   border: 1px solid #E9E9E9;
-  background: url(${props => props.renderedSrc}) lightgray 50% / cover no-repeat;
   box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.09);
-  // stack effect
-  z-index: 2;
-  height: 70%;
-  aspect-ratio: 1 / 1;
-  position: absolute;
-  transform: scale(0.9) translate(0%, -5%);
 
-`
-
-const RearPreview = styled.img<{ renderedSrc: string }>`
-  //style
-  border-radius: 12px;
-  border: 1px solid #E9E9E9;
-  background: url(${props => props.renderedSrc}) lightgray 50% / cover no-repeat;
-  box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.09);
-  // stack effect
-  z-index: 1;
-  height: 70%;
-  aspect-ratio: 1 / 1;
-  position: absolute;
-  transform: scale(0.8) translate(0%, -15%);
+  &:nth-child(1) { z-index: 3; transform: translateY(5%); }
+  &:nth-child(2) { z-index: 2; transform: scale(0.9) translateY(-5%); }
+  &:nth-child(3) { z-index: 1; transform: scale(0.8) translateY(-15%); }
 `;
-
 
 const FolderItemContainer = ({
   folder,
   canDelete,
   onDeleteClick
 }: {
-  folder: Schema.Type<typeof PlaylistPreviewSchema>;
+  folder: typeof PlaylistPreviewSchema.Type;
   canDelete: boolean;
   onDeleteClick: () => void;
 }) => {
@@ -117,10 +89,10 @@ const FolderItemContainer = ({
     <HoverableItemContainer>
       <UnstyledLink to={`/folder/${folder.playlist_id}`}>
         <MediaContainer>
-          {folder.inscription_previews.length === 0 && FolderIcon({ size: '10rem', color: theme.colors.text.secondary })}
-          {folder.inscription_previews[2] && <RearPreview renderedSrc={'/bun/rendered_content/' + folder.inscription_previews[2]} />}
-          {folder.inscription_previews[1] && <MidPreview renderedSrc={'/bun/rendered_content/' + folder.inscription_previews[1]} />}
-          {folder.inscription_previews[0] && <FrontPreview renderedSrc={'/bun/rendered_content/' + folder.inscription_previews[0]} />}
+          {folder.inscription_previews.length === 0 && <FolderIcon size="10rem" color={theme.colors.text.secondary} />}
+          {folder.inscription_previews.slice(0, 3).map(id => (
+            <Preview key={id} src={`/bun/rendered_content/${encodeURIComponent(id)}`} alt="" loading="lazy" />
+          ))}
         </MediaContainer>
       </UnstyledLink>
       <InfoContainer>
@@ -148,8 +120,9 @@ type FolderToDelete = {
   folderName: string;
 } | null;
 
-export const FolderInfiniteScroll = ({ address}: {address: string | undefined }) => {
-  const folders = useAtomValue(foldersAtomFamily(address));
+export const FolderInfiniteScroll = ({ address, initial }: { address: string | undefined; initial: unknown }) => {
+  const previews = useMemo(() => S.decodeUnknownSync(S.Array(PlaylistPreviewSchema))(initial), [initial]);
+  const folders = useRouteAtom(foldersAtomFamily(address), previews);
   const auth = useAuth();
   const { isOpen: showDeleteModal, open: openDeleteModal, close: closeDeleteModal } = useModal();
   const [ folderToDelete, setFolderToDelete ] = useState<FolderToDelete>(null);

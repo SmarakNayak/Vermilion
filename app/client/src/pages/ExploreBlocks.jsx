@@ -1,14 +1,13 @@
+import { blocks as loadRoute } from "../navigation/loaders.server";
+export const loader = loadRoute;
+
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
 import BlockTable from '../components/BlockTable';
-const ReactGA = require('react-ga4').default;
+import ReactGA from 'react-ga4';
 import theme from '../styles/theme';
 
 const ExploreBlocks = () => {
-  const [baseApi, setBaseApi] = useState(null); 
-  const [selectedSortOption, setSelectedSortOption] = useState('newest');
-  const [selectedFilterOptions, setSelectedFilterOptions] = useState({"Content Type": ["image"], "Satributes": [], "Charms":[]});
-
   // record event in GA
   useEffect(() => {
     ReactGA.send({
@@ -16,21 +15,6 @@ const ExploreBlocks = () => {
       page: location.pathname + location.search
     });
   }, [])
-
-  //Get inscriptions endpoint
-  useEffect(() => {
-    let query_string = "/api/inscriptions?sort_by=" + selectedSortOption;
-    if (selectedFilterOptions["Content Type"] !== undefined && selectedFilterOptions["Content Type"].length > 0) {
-      query_string += "&content_types=" + selectedFilterOptions["Content Type"].toString();
-    }
-    if (selectedFilterOptions["Satributes"] !== undefined && selectedFilterOptions["Satributes"].length > 0) {
-      query_string += "&satributes=" + selectedFilterOptions["Satributes"].toString();
-    }
-    if (selectedFilterOptions["Charms"] !== undefined && selectedFilterOptions["Charms"].length > 0) {
-      query_string += "&charms=" + selectedFilterOptions["Charms"].toString();
-    }
-    setBaseApi(query_string);
-  },[selectedSortOption, selectedFilterOptions]);
 
   return (
     <MainContainer>
@@ -69,7 +53,7 @@ const RowContainer = styled.div`
   width: 100%;
 `;
 
-const PageText = styled.p`
+const PageText = styled.h1`
   font-family: ${theme.typography.fontFamilies.bold};
   font-size: 1.5rem;
   line-height: 2rem;

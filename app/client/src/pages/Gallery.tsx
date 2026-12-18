@@ -1,3 +1,9 @@
+import { useGallerySeed } from "../hooks/useGallerySeed";
+import { useMemo } from "react";
+import { useLoaderData } from "react-router";
+import { gallery as loadRoute } from "../navigation/loaders.server";
+export const loader = loadRoute;
+
 import { useState } from 'react';
 import styled from 'styled-components';
 import { useParams } from "react-router-dom";
@@ -41,11 +47,11 @@ import {
 } from '../utils/format';
 
 // Effect and atoms imports
-import { Effect, Stream, Option, Data } from 'effect';
-import { Atom, useAtom, Result, useAtomValue } from '@effect-atom/atom-react';
+import { Effect, Stream, Option, Data, Schema } from 'effect';
+import { Atom, useAtom, Result, useAtomValue, useAtomInitialValues } from '@effect-atom/atom-react';
 import { rustClientRuntime, RustClientService } from '../atoms/rustAtoms';
 import type { ContentType, SatributeType, CharmType } from '../api/rustClient/RustClient';
-import { InscriptionSortBy } from '../api/rustClient/RustClient';
+import { InscriptionSortBy, FullMetadata, GallerySummary } from '../api/rustClient/RustClient';
 import { useScrollBottom } from '../hooks/useScrollBottom';
 import { extractArtistFromMetadata, extractCollectionTitleFromMetadata } from '../utils/metadata';
 import { gallerySummaryAtomFamily, inscriptionMetadataAtomFamily } from '../atoms/rustFamilyAtomics';
@@ -63,13 +69,15 @@ class GalleryInscriptionsParams extends Data.Class<{
 }> {}
 
 // Pull-based Atom family for infinite scroll gallery inscriptions
-const galleryInscriptionsPullAtomFamily = Atom.family((params: GalleryInscriptionsParams) =>
+const makeGalleryPull = (params: GalleryInscriptionsParams, initial: readonly FullMetadata[], page: number) =>
   rustClientRuntime.pull((get) => {
     // Create a stream that yields paginated results
     return Stream.unfoldEffect(0, (page_number) =>
       Effect.gen(function* () {
-        console.log("Params", params);
         if (!params.galleryId) return Option.none();
+        if (page_number === 0 && params.sortBy === "newest" && !params["Content Type"].length && !params.Satributes.length && !params.Charms.length) {
+          return initial.length ? Option.some([initial, page] as const) : Option.none();
+        }
         const rustClient = yield* RustClientService;
         const result = yield* rustClient["GET/inscriptions_in_gallery/{gallery_id}"](params.galleryId, {
           sort_by: params.sortBy,
@@ -88,8 +96,7 @@ const galleryInscriptionsPullAtomFamily = Atom.family((params: GalleryInscriptio
       Stream.takeUntil((chunk) => chunk.length < 20), // Stop after emitting partial chunk
       Stream.flatMap(Stream.fromIterable), // Return array instead of array of arrays
     );
-  })
-);
+  });
 
 const Gallery = () => {
   let { gallery_id } = useParams<{ gallery_id: string }>();
@@ -105,6 +112,11 @@ const Gallery = () => {
     "Charms": [] as ReadonlyArray<typeof CharmType.Type>
   });
 
+  const data = useLoaderData<typeof loader>();
+  useAtomInitialValues([
+    [gallerySummaryAtomFamily(gallery_id), Result.success(Schema.decodeUnknownSync(GallerySummary)(data.summary))],
+    [inscriptionMetadataAtomFamily(gallery_id), Result.success(Schema.decodeUnknownSync(FullMetadata)(data.metadata))]
+  ]);
   const gallerySummaryResult = useAtomValue(gallerySummaryAtomFamily(gallery_id));
   const galleryInscriptionMetadataResult = useAtomValue(inscriptionMetadataAtomFamily(gallery_id));
   const combinedGallerySummaryResult = Result.all({
@@ -114,14 +126,17 @@ const Gallery = () => {
 
 
   // Create the pull atom for the current gallery and filters
-  const galleryInscriptionsPullAtom = galleryInscriptionsPullAtomFamily(new GalleryInscriptionsParams({
+  const initial = useMemo(() => Schema.decodeUnknownSync(Schema.Array(FullMetadata))(data.items), [data]);
+  const pull = useMemo(() => makeGalleryPull(new GalleryInscriptionsParams({
     galleryId: gallery_id,
     sortBy: selectedSortOption,
     "Content Type": selectedFilterOptions["Content Type"],
     "Satributes": selectedFilterOptions.Satributes,
     "Charms": selectedFilterOptions.Charms,
-  }));
+  }), initial, data.page ?? 1),
+  [data, gallery_id, selectedSortOption, selectedFilterOptions]);
 
+  const galleryInscriptionsPullAtom = useGallerySeed(pull, initial);
   const [galleryInscriptionsResult, pullMoreInscriptions] = useAtom(galleryInscriptionsPullAtom);
 
   useScrollBottom(pullMoreInscriptions);
@@ -179,7 +194,7 @@ const Gallery = () => {
                     <InscriptionIcon endpoint={`/bun/rendered_content/${gallery_id}`} useBlockIconDefault={false} size={'8rem'} />
                   </ImageContainer>
                   <Stack gap={'.5rem'}>
-                    <MainText>
+                    <MainText as="h1">
                       {extractCollectionTitleFromMetadata(galleryMetadata.on_chain_metadata) || 'Gallery ' + addCommas(galleryMetadata.number)}
                     </MainText>
                     <InfoText>{artistText(galleryMetadata.on_chain_metadata)}Gallery inscribed {shortenDate(gallerySummary.gallery_inscribed_date)}</InfoText>
@@ -280,6 +295,7 @@ const Gallery = () => {
                         <GridItemContainer
                           collection={entry.collection_name}
                           collection_symbol={entry.collection_symbol}
+                          content_type={entry.content_type}
                           content_length={entry.content_length}
                           id={entry.id}
                           is_boost={entry.delegate}

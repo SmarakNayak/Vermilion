@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import styled from 'styled-components';
 import theme from '../styles/theme';
 
 type LegalDocumentProps = {
-  /** Path of the plain-text document under /assets */
-  src: string;
+  /** Plain-text document included in the route bundle */
+  content: string;
   /** The document's first line, shown as the page title */
   title: string;
   /** Lines shown as section headings */
@@ -17,15 +17,7 @@ type LegalDocumentProps = {
 
 // Renders a legal document (terms, privacy policy) from plain text: one element per line, styled by
 // what the line is
-export const LegalDocument = ({ src, title, sectionHeaders, subHeaders, metaPrefixes = [] }: LegalDocumentProps) => {
-  const [content, setContent] = useState<string>('');
-
-  useEffect(() => {
-    fetch(src)
-      .then(res => res.text())
-      .then(text => setContent(text));
-  }, [src]);
-
+export const LegalDocument = ({ content, title, sectionHeaders, subHeaders, metaPrefixes = [] }: LegalDocumentProps) => {
   const renderLine = (raw: string, i: number): React.ReactNode => {
     const line = raw.trim();
     if (!line) return null;

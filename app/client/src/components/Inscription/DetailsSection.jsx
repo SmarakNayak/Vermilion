@@ -6,9 +6,9 @@ import { addCommas, formatAddress } from '../../utils/format';
 import InfoText from '../common/text/InfoText';
 import theme from '../../styles/theme';
 
-const DetailsSection = ({ metadata, shortId, prettySize, address, shortAddress, onCopy }) => {
+const DetailsSection = ({ metadata, prettySize, address, shortAddress, onCopy }) => {
   const [copied, setCopied] = useState(false);
-  const [validAddress, setValidAddress] = useState(false);
+
 
   const handleCopyClick = (id) => {
     onCopy(id);
@@ -18,23 +18,8 @@ const DetailsSection = ({ metadata, shortId, prettySize, address, shortAddress, 
 
   if (!metadata) return null;
 
-  // Check for address
-  const checkAddress = (address) => {
-    if (address &&
-        address !== "unbound" &&
-        address !== "Failed to convert script to address: script is not a p2pkh, p2sh or witness program" &&
-        !address.includes("script is not a p2pkh")) { 
-      setValidAddress(true);
-    } else {
-      setValidAddress(false);
-    }
-  }
+  const validAddress = address?.address && address.address !== "unbound" && formatAddress(address.address) !== "Unknown";
 
-  useEffect(() => {
-    checkAddress(address?.address);
-  }
-  , [address]);
-  
   return (
     <DataContainer>
       <InfoRow>
@@ -45,7 +30,7 @@ const DetailsSection = ({ metadata, shortId, prettySize, address, shortAddress, 
               <LinkText>{shortAddress}</LinkText>
             </UnstyledLink>
           ) : (
-            <InfoText ismain>{formatAddress(address.address)}</InfoText>
+            <InfoText ismain>{formatAddress(address?.address)}</InfoText>
           )}
         </InfoData>
       </InfoRow>
@@ -53,7 +38,7 @@ const DetailsSection = ({ metadata, shortId, prettySize, address, shortAddress, 
       <InfoRow isMiddle>
         <InfoLabel>Inscription ID</InfoLabel>
         <InfoData>
-          <InfoText ismain>{metadata?.id ? shortId : ""}</InfoText>
+          <InfoText ismain style={{ overflowWrap: "anywhere" }}>{metadata.id}</InfoText>
           <CopyButton onClick={() => handleCopyClick(metadata?.id)} copied={copied}>
             {copied ? <CheckIcon size={'1.125rem'} /> : <CopyIcon size={'1.125rem'} />}
           </CopyButton>
@@ -88,7 +73,7 @@ const DetailsSection = ({ metadata, shortId, prettySize, address, shortAddress, 
         <InfoData>
           <InfoText ismain>
             {metadata?.timestamp 
-              ? new Date(metadata?.timestamp*1000).toLocaleString(undefined, {
+              ? new Date(metadata?.timestamp*1000).toLocaleString('en-US', { timeZone: 'UTC',
                   day: "numeric", 
                   month: "short", 
                   year: "numeric", 
@@ -111,9 +96,9 @@ const DetailsSection = ({ metadata, shortId, prettySize, address, shortAddress, 
       <InfoRow isMiddle>
         <InfoLabel>Sat Number</InfoLabel>
         <InfoData>
-          <UnstyledLink to={`/sat/${metadata?.sat}`}>
-            <LinkText>{metadata?.sat ? addCommas(metadata?.sat) : ""}</LinkText>
-          </UnstyledLink>
+          {metadata.sat != null && <UnstyledLink to={`/sat/${metadata.sat}`}>
+            <LinkText>{addCommas(metadata.sat)}</LinkText>
+          </UnstyledLink>}
         </InfoData>
       </InfoRow>
     </DataContainer>
@@ -152,6 +137,7 @@ const InfoLabel = styled.div`
 
 const InfoData = styled.div`
   display: flex;
+  max-width: 65%;
   flex: none;
   flex-direction: row;
   flex-wrap: nowrap;

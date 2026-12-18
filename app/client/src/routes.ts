@@ -1,0 +1,28 @@
+import { index, route, type RouteConfig } from "@react-router/dev/routes";
+
+export default [
+  index("pages/Trending.jsx"),
+  route("discover", "pages/Discover.jsx"),
+  route("explore/inscriptions", "pages/ExploreInscriptions.jsx"),
+  route("explore/blocks", "pages/ExploreBlocks.jsx"),
+  route("explore/collections", "pages/ExploreCollections.jsx"),
+  route("explore/galleries", "pages/ExploreGalleries.tsx"),
+  route("gallery/:gallery_id", "pages/Gallery.tsx"),
+  route("address/:address", "pages/Address.tsx"),
+  route("block/:number", "pages/Block.jsx"),
+  route("sat/:sat", "pages/Sat.jsx"),
+  route("sat_block/:number", "pages/SatBlock.jsx"),
+  route("inscription/:number", "pages/Inscription.jsx"),
+  route("edition/:sha256", "pages/Edition.jsx"),
+  route("onchain_collection/:number", "pages/OnChainCollection.tsx"),
+  route("children/:number", "pages/Children.jsx"),
+  route("attributions/:number", "pages/Attributions.jsx"),
+  route("collection/:symbol", "pages/Collection.jsx"),
+  route("folder/:folderId", "pages/Folder.tsx"),
+  route("search/:query?", "pages/Search.jsx"),
+  route("history", "pages/History.jsx"),
+  route("settings/profile", "pages/Settings.tsx"),
+  route("privacy", "pages/Privacy.tsx"),
+  route("terms", "pages/Terms.tsx"),
+  route("*", "pages/NotFound.jsx"),
+] satisfies RouteConfig;

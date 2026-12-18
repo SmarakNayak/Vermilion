@@ -24,6 +24,7 @@ const ProvenanceSection = ({
   editionCount
 }) => {
   if (!metadata) return null;
+  const related = new Map([...parentsData, ...recursiveSubmodulesData].map(({ metadata }) => [metadata.id, metadata]));
 
   return (
     <Container>
@@ -38,6 +39,7 @@ const ProvenanceSection = ({
           <BorderedTagSection>
             <PreviewRow>
               <InscriptionPreviewItem 
+                inscriptionId={metadata.delegate}
                 inscriptionNumber={delegateData?.metadata.number}
                 contentCategory={delegateData?.metadata.content_category}
                 size="half"
@@ -63,11 +65,12 @@ const ProvenanceSection = ({
           </SubSectionHeader>
           <BorderedTagSection>
             <PreviewRow>
-              {parentsData.map((parent, index) => (
+              {metadata.parents.map((id, index) => (
                 <InscriptionPreviewItem 
                   key={`parent-${index}`}
-                  inscriptionNumber={parent.metadata.number}
-                  contentCategory={parent.metadata.content_category}
+                  inscriptionId={id}
+                  inscriptionNumber={related.get(id)?.number}
+                  contentCategory={related.get(id)?.content_category}
                   size="half"
                   linkTo="inscription"
                 />
@@ -92,11 +95,12 @@ const ProvenanceSection = ({
           </SubSectionHeader>
           <BorderedTagSection>
             <PreviewRow>
-              {recursiveSubmodulesData.map((submodule, index) => (
+              {metadata.referenced_ids.map((id, index) => (
                 <InscriptionPreviewItem 
                   key={`submodule-${index}`}
-                  inscriptionNumber={submodule.metadata.number}
-                  contentCategory={submodule.metadata.content_category}
+                  inscriptionId={id}
+                  inscriptionNumber={related.get(id)?.number}
+                  contentCategory={related.get(id)?.content_category}
                   size="half"
                   linkTo="inscription"
                 />

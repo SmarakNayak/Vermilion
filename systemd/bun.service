@@ -1,5 +1,5 @@
 [Unit]
-Description=Inscription SSR Server
+Description=Vermilion media and social API
 After=network.target
 StartLimitIntervalSec=300
 StartLimitBurst=10

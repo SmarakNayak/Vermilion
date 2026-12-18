@@ -1,3 +1,4 @@
+import { useGridApi, usePagedRows } from "../hooks/usePagedRows";
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
 import InfiniteScroll from 'react-infinite-scroll-component';
@@ -13,42 +14,8 @@ const CollectionsTable = () => {
   const [collectionSortColumn, setCollectionSortColumn] = useState('volume');
   const [collectionSortDescending, setCollectionSortDescending] = useState(true);
   const [selectedCollectionSortOption, setSelectedCollectionSortOption] = useState('most_volume');
-  const [collectionData, setCollectionData] = useState([]);
-  //infinite scroll
-  const [hasMore, setHasMore] = useState(true);
-  const [pageSize, setPageSize] = useState(20);
-  const [nextPageNo, setNextPageNo] = useState(0);
+  const { items: collectionData, hasMore, fetchData, failed } = usePagedRows(useGridApi(selectedCollectionSortOption));
 
-  //Get blocks data
-  useEffect(() => {
-    setCollectionData([]);
-    setNextPageNo(0);
-    fetchInitial();
-  },[selectedCollectionSortOption])
-
-  const fetchInitial = async () => {
-    let query_string = "/api/collections?sort_by=" + selectedCollectionSortOption + "&page_size=" + pageSize + "&page_number=0";
-    // console.log(query_string); // Query string for debugging - not visible in console
-    const response = await fetch(query_string);
-    const newBlocks = await response.json();
-
-    setCollectionData(newBlocks);
-    setHasMore(newBlocks?.length > 0);
-    setNextPageNo(1);
-  }
-
-  const fetchData = async () => {
-    let query_string = "/api/collections?sort_by=" + selectedCollectionSortOption + "&page_size=" + pageSize + "&page_number=" + nextPageNo;
-    // console.log(query_string); // Query string for debugging - not visible in console
-    const response = await fetch(query_string);
-    const newBlockData = await response.json();
-
-    setCollectionData([...collectionData, ...newBlockData]);
-    setHasMore(newBlockData?.length > 0);
-    setNextPageNo(nextPageNo+1);
-  };
-
-  //block handlers
   const handleCollectionSort = (column) => {
     if (column === collectionSortColumn) {
       setCollectionSortDescending(!collectionSortDescending);
@@ -238,6 +205,7 @@ const CollectionsTable = () => {
           </DivRow>
         ))}
       </InfiniteScroll>
+      {failed && <p>Could not load more rows.</p>}
       {/* </ScrollContainer> */}
     </TableContainer>
   )

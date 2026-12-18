@@ -1,4 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import { useLoaderData } from "react-router";
+import { usePagedRows } from "../hooks/usePagedRows";
+import { edition as loadRoute } from "../navigation/loaders.server";
+export const loader = loadRoute;
+
+import React from 'react';
 import { useParams, Link } from 'react-router-dom';
 import styled from 'styled-components';
 import PageContainer from '../components/layout/PageContainer';
@@ -11,152 +16,10 @@ import Spinner from '../components/Spinner';
 
 const Edition = () => {
   let { sha256 } = useParams();
-  const [binaryContent, setBinaryContent] = useState(null);
-  const [blobUrl, setBlobUrl] = useState(null);
-  const [textContent, setTextContent] = useState(null);
-  const [editions, setEditions] = useState([]);
-  const [firstEdition, setFirstEdition] = useState(null);
-  const [editionCount, setEditionCount] = useState('');
-  const [contentType, setContentType] = useState(null);
-  //InfiniteScroll
-  const [pageSize, setPageSize] = useState(50);
-  const [nextPageNo, setNextPageNo] = useState(0);
-  const [hasMore, setHasMore] = useState(true);
+  const { items: editions, hasMore, fetchData, failed } = usePagedRows();
+  const firstEdition = useLoaderData().firstEdition ?? editions[0].number;
+  const editionCount = editions[0].total;
 
-  useEffect(() => {
-
-    const fetchContent = async () => {
-      setBlobUrl(null);
-      setTextContent(null);
-      setContentType("loading");
-      //1. Get content
-      const response = await fetch("/api/inscription_sha256/"+sha256);
-      //2. Assign local url
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      setBinaryContent(blob);
-      setBlobUrl(url);
-      //3. Work out type
-      let content_type = response.headers.get("content-type");
-      switch (content_type) {
-        //Image types
-        case "image/png":
-          setContentType("image");
-          break;
-        case "image/jpeg":
-          setContentType("image");
-          break;
-        case "image/jpg":
-          setContentType("image");
-          break;
-        case "image/webp":
-          setContentType("image");
-          break;
-        case "image/svg+xml":
-          setContentType("image");
-          break;
-        case "image/gif":
-          setContentType("image");
-          break;
-        case "image/avif":
-          setContentType("image");
-          break;
-        //Text types
-        case "text/plain;charset=utf-8":
-          setContentType("text");
-          break;
-        case "application/json":
-          setContentType("text");
-          break;
-        case "text/plain":
-          setContentType("text");
-          break;
-        case "text/rtf":
-          setContentType("text");
-          break;
-        //Html types
-        case "text/html;charset=utf-8":
-          setContentType("html");
-          break;
-        case "text/html":
-          setContentType("html");
-          break;
-        //Video types
-        case "video/mp4":
-          setContentType("video");
-          break;
-        case "video/webm":
-          setContentType("video");
-          break;
-        //Audio types
-        case "audio/mpeg":
-          setContentType("audio");
-          break;
-        case "audio/opus":
-          setContentType("audio");
-          break;
-        case "audio/ogg":
-          setContentType("audio");
-          break;
-        case "audio/ogg; codecs=opus":
-          setContentType("audio");
-          break;
-        case "audio/ogg;codecs=opus":
-          setContentType("audio");
-          break;
-        //Pdf types
-        case "application/pdf":
-          setContentType("pdf");
-          break;
-        //Model types
-        case "model/gltf-binary":
-          setContentType("model");
-          break;
-        default:
-          setContentType("unsupported");
-          break;
-      }
-    }
-
-    fetchContent();
-    fetchInital();
-  },[sha256])
-
-  const fetchInital = async () => {
-    const query_string = "/api/inscription_editions_sha256/" + sha256 + "?page_size=" + pageSize + "&page_number=0";
-    // console.log(query_string); // Query string for debugging - not visible in console
-    const response = await fetch(query_string);
-    const newEditions = await response.json();
-
-    setFirstEdition(newEditions[0]?.number);
-    setEditionCount(newEditions[0]?.total)
-    setEditions(newEditions);
-    setHasMore(newEditions?.length === pageSize);
-    setNextPageNo(1);
-  }
-
-  const fetchData = async () => {
-    const query_string = "/api/inscription_editions_sha256/"+ sha256 + "?page_size=" + pageSize + "&page_number=" + nextPageNo;
-    // console.log(query_string); // Query string for debugging - not visible in console
-    const response = await fetch(query_string);
-    const newEditions = await response.json();
-
-    setEditions([...editions, ...newEditions]);
-    setHasMore(newEditions?.length === pageSize);
-    setNextPageNo(nextPageNo+1);
-  };
-
-  useEffect(()=> {
-    const updateText = async () => {
-      //1. Update text state variable if text type
-      if(contentType=="text" || contentType==="svg" || contentType==="html") {
-        const text = await binaryContent.text();
-        setTextContent(text);
-      }
-    }
-    updateText();    
-  },[contentType])
-  
   return (
     <PageContainer>
       <HeaderContainer>
@@ -166,7 +29,7 @@ const Edition = () => {
               <LinkButton isLink={true}>Back to Inscription page</LinkButton>
             </UnstyledLink>
           </BackButtonContainer>
-          <PageText>Editions of {firstEdition !== null && firstEdition !== undefined ? addCommas(firstEdition) : ''}</PageText>
+          <PageText>Editions of {addCommas(firstEdition)}</PageText>
         </MainContentStack>
       </HeaderContainer>
       <RowContainer style={{gap: '.5rem', flexFlow: 'wrap'}}>
@@ -194,7 +57,7 @@ const Edition = () => {
               scrollThreshold="80%"
             >
               {editions.map((edition, index) => (
-                <UnstyledLink to={'/inscription/' + edition.number}>
+                <UnstyledLink key={edition.number} to={'/inscription/' + edition.number}>
                   <DivRow key={index}>
                     <DivCell>{edition.edition}</DivCell>
                     <DivCell>{addCommas(edition.number)}</DivCell>
@@ -203,6 +66,7 @@ const Edition = () => {
                 </UnstyledLink>
               ))}
           </StyledInfiniteScroll>
+          {failed && <p>Could not load more editions.</p>}
         </GalleryContainer>
         </DivTable>
       </TableContainer>
@@ -279,7 +143,7 @@ const GalleryContainer = styled.div`
   width: 100%;
 `;
 
-const PageText = styled.p`
+const PageText = styled.h1`
     font-family: ${theme.typography.fontFamilies.bold};
     font-size: 1.5rem;
     margin: 0;

@@ -1,5 +1,13 @@
-import { useState, useEffect } from 'react';
-import { useParams } from "react-router-dom";
+import { useRouteAtom } from "../hooks/useRouteAtom";
+import { ProfileView } from "../../../shared/types/effectProfile";
+import { Schema } from "effect";
+import { useLoaderData } from "react-router";
+import { useGridApi } from "../hooks/usePagedRows";
+import { address as loadRoute } from "../navigation/loaders.server";
+export const loader = loadRoute;
+
+import { useState, useMemo } from 'react';
+import { Link, useParams } from "react-router-dom";
 import styled from 'styled-components';
 import { theme } from '../styles/theme';
 
@@ -37,44 +45,31 @@ import { formatAddress } from '../utils/format';
 // import hooks
 import { useCopy } from '../hooks/useCopy';
 
-import { useAtomValue } from '@effect-atom/atom-react';
+
 import { profileAtomFamily } from '../atoms/familyAtomics';
 import { Option, pipe } from 'effect';
 import { Result } from '@effect-atom/atom-react';
 
 const Address = () => {
-  const [baseApi, setBaseApi] = useState<any|null>(null); 
   let { address } = useParams();
   const [numberVisibility, setNumberVisibility] = useState(true);
   const [filterVisibility, setFilterVisibility] = useState(false);
   const [zoomGrid, setZoomGrid] = useState(true);
-  const [activeTab, setActiveTab] = useState('inscriptions');
 
   const [selectedSortOption, setSelectedSortOption] = useState('newest');
-  const [selectedFilterOptions, setSelectedFilterOptions] = useState({"Content Type": ["text", "image", "gif", "audio", "video", "html"], "Satributes": [], "Charms":[]});
+  const [selectedFilterOptions, setSelectedFilterOptions] = useState({"Content Type": [], "Satributes": [], "Charms":[]});
 
-  const profileResult = useAtomValue(profileAtomFamily(address));
+  const { profile, folders } = useLoaderData<typeof loader>();
+  const bookmarks = folders !== null;
+  const initialProfile = useMemo(() => Schema.decodeUnknownOption(ProfileView.json)(profile), [profile]);
+  const profileResult = useRouteAtom(profileAtomFamily(address), initialProfile);
   // Extract profile data from Result<Option<Profile>>
   const profileOption = pipe(  
     Result.value(profileResult), // Returns Option<Option<Profile>>
     Option.flatten // Flattens to Option<Profile>
   );
 
-  //1. get endpoint
-  useEffect(() => {
-    let query_string = "/api/inscriptions_in_address/" + address + "?sort_by=" + selectedSortOption;
-    if (selectedFilterOptions["Content Type"] !== undefined && selectedFilterOptions["Content Type"].length > 0) {
-      query_string += "&content_types=" + selectedFilterOptions["Content Type"].toString();
-    }
-    if (selectedFilterOptions["Satributes"] !== undefined && selectedFilterOptions["Satributes"].length > 0) {
-      query_string += "&satributes=" + selectedFilterOptions["Satributes"].toString();
-    }
-    if (selectedFilterOptions["Charms"] !== undefined && selectedFilterOptions["Charms"].length > 0) {
-      query_string += "&charms=" + selectedFilterOptions["Charms"].toString();
-    }
-    setBaseApi(query_string);
-  },[address, selectedSortOption, selectedFilterOptions]);
-
+  const baseApi = useGridApi(selectedSortOption, selectedFilterOptions);
   // function to toggle visibility of inscription numbers
   const toggleNumberVisibility = () => {
     setNumberVisibility(!numberVisibility);
@@ -131,7 +126,7 @@ const Address = () => {
                   )}
                 </ProfileContainer>
                 <Stack gap={'.5rem'}>
-                  <MainText>
+                  <MainText as="h1">
                     {profileOption.pipe(
                       Option.map((profile) => profile.user_name),
                       Option.getOrElse(() => formatAddress(address))
@@ -193,27 +188,17 @@ const Address = () => {
       )}
       <HorizontalTabContainer>
         <TabText 
-          isActive={activeTab === 'inscriptions'}
-          onClick={() => setActiveTab('inscriptions')}
+          as={Link} to={`/address/${address}`} isActive={!bookmarks}
         >
           Inscriptions
         </TabText>
         <TabText 
-          isActive={activeTab === 'bookmarks'}
-          onClick={() => setActiveTab('bookmarks')}
+          as={Link} to="?tab=bookmarks" isActive={bookmarks}
         >
           Bookmarks
         </TabText>
       </HorizontalTabContainer>
-      {/* Display:contents is effectively a no-op in terms of layout,
-          it's a truly empty div that does not effect the layout at all,
-          it allows the children to be rendered without creating a new block formatting context.
-          Altering display to none does not rerender (and thus trigger new network requests) on tab switch
-          This is a much better than conditionally rendering the entire component
-          i.e. { activeTab === 'inscriptions' ? <InscriptionsComponent /> : <BookmarksComponent />}
-          Longer term we would want to refactor this to use effect-atom/react-query to cache the data fetching
-       */}
-      <div style={{ display: activeTab === 'inscriptions' ? 'contents' : 'none' }}>
+      {bookmarks ? <FolderInfiniteScroll address={address} initial={folders} /> : <>
         <GridControls 
           filterVisibility={filterVisibility} 
           toggleFilterVisibility={toggleFilterVisibility} 
@@ -234,10 +219,7 @@ const Address = () => {
             <GalleryInfiniteScroll baseApi={baseApi} numberVisibility={numberVisibility} zoomGrid={zoomGrid} isCollectionPage={false} />
           </GalleryContainer>
         </RowContainer>
-      </div>
-      <div style={{ display: activeTab === 'bookmarks' ? 'contents' : 'none' }}>
-        <FolderInfiniteScroll address={address} />
-      </div>
+      </>}
     </PageContainer>
   )
 }

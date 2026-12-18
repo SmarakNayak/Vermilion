@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh the public explorer inventory
+
+[Timer]
+OnActiveSec=2min
+OnUnitInactiveSec=24h
+
+[Install]
+WantedBy=timers.target

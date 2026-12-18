@@ -111,7 +111,7 @@ export const formatEditionRange = (num) => {
 // Formats millisecond timestamp into human readable date/time
 
 export const formatTimestampMs = (timestamp) => {
-  return new Date(timestamp).toLocaleString(undefined, {
+  return new Date(timestamp).toLocaleString('en-US', { timeZone: 'UTC',
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -131,7 +131,7 @@ export const formatTimestampSecs = (timestamp) => {
 
 export const shortenDate = (timestamp) => {
   const date = new Date(timestamp * 1000);
-  return date.toLocaleDateString('en-US', { 
+  return date.toLocaleDateString('en-US', { timeZone: 'UTC',
     month: 'short', 
     day: 'numeric', 
     year: 'numeric' 

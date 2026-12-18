@@ -1,82 +1,6 @@
 import { browserPool } from "./puppeteer";
 
-async function addInscriptionPreviewsToHtml({
-  inscriptionMetadata,
-  host = "vermilion.place",
-  filePath = '../client/dist/index.html'
-}) {
-  let hydratedHtml;
-  const options = {
-    title: `Inscription ${numberWithCommas(inscriptionMetadata.number)} | Vermilion`,
-    siteUrl: `https://${host}/inscription/${inscriptionMetadata.number}`,
-    filePath: filePath
-  };
-  if (['image', 'html'].includes(inscriptionMetadata.content_category)) {
-    options.imageUrl = `https://${host}/bun/inscription_card/${inscriptionMetadata.id}`;
-  };
-  
-  hydratedHtml = await rewriteMetaTagsFromFile(options);
-  return hydratedHtml;
-}
-
-async function rewriteMetaTagsFromFile({
-  title = "Vermilion - Bitcoin Ordinals Explorer",
-  description = "Ordinals explorer and onchain social network",
-  imageUrl = "https://blue.vermilion.place/vermilion.place_twitter_800_418.png",
-  siteUrl = "https://vermilion.place",
-  filePath = '../client/dist/index.html'
-} = {}) {
-  try {
-    // Read the HTML file using Bun's file API
-    const htmlContent = await Bun.file(filePath).text();
-
-    // Create a simple parser to update meta tags
-    const updatedHtml = htmlContent
-      .replace(
-        /<meta name="description" content="[^"]*"/i,
-        `<meta name="description" content="${description}"`
-      )
-      .replace(
-        /<meta name="twitter:title" content="[^"]*"/i,
-        `<meta name="twitter:title" content="${title}"`
-      )
-      .replace(
-        /<meta name="twitter:description" content="[^"]*"/i,
-        `<meta name="twitter:description" content="${description}"`
-      )
-      .replace(
-        /<meta name="twitter:image" content="[^"]*"/i,
-        `<meta name="twitter:image" content="${imageUrl}"`
-      )
-      .replace(
-        /<meta property="og:title" content="[^"]*"/i,
-        `<meta property="og:title" content="${title}"`
-      )
-      .replace(
-        /<meta property="og:description" content="[^"]*"/i,
-        `<meta property="og:description" content="${description}"`
-      )
-      .replace(
-        /<meta property="og:image" content="[^"]*"/i,
-        `<meta property="og:image" content="${imageUrl}"`
-      )
-      .replace(
-        /<meta property="og:url" content="[^"]*"/i,
-        `<meta property="og:url" content="${siteUrl}"`
-      )
-      .replace(
-        /<title>.*<\/title>/i,
-        `<title>${title}</title>`
-      );
-
-    return updatedHtml;
-  } catch (error) {
-    console.error('Error processing HTML file:', error);
-    throw error;
-  }
-}
-
-async function renderInscriptionCard({inscriptionMetadata, host = "vermilion.place"}) {
+export async function renderInscriptionCard({inscriptionMetadata, host = "vermilion.place"}) {
   try {
     let t0 = performance.now();
     let browser = await browserPool.getBrowser();
@@ -108,14 +32,7 @@ async function renderInscriptionCard({inscriptionMetadata, host = "vermilion.pla
     return buffer;
   } catch (error) {
     console.error('Error rendering inscription card, returning fallback', error);
-    let fallback = Bun.file('../client/dist/blue.vermilion.place_twitter_800_418.png');
+    let fallback = Bun.file('../client/public/vermilion.place_twitter_800_418.png');
     return Buffer.from(await fallback.arrayBuffer());
   }
 }
-
-//add commas to a number
-function numberWithCommas(x) {
-  return x.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-}
-
-export { addInscriptionPreviewsToHtml, renderInscriptionCard };

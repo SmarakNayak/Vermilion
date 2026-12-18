@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-const ReactGA = require('react-ga4').default;
+import ReactGA from 'react-ga4';
 import { useLocation } from 'react-router-dom';
 
 const GA = () => {

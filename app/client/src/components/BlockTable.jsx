@@ -1,3 +1,4 @@
+import { useGridApi, usePagedRows } from "../hooks/usePagedRows";
  import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
 import InfiniteScroll from 'react-infinite-scroll-component';
@@ -13,42 +14,8 @@ const BlockTable = () => {
   const [blockSortColumn, setBlockSortColumn] = useState('block_number');
   const [blockSortDescending, setBlockSortDescending] = useState(true);
   const [selectedBlockSortOption, setSelectedBlockSortOption] = useState('newest');
-  const [blockData, setBlockData] = useState([]);
-  //infinite scroll
-  const [hasMore, setHasMore] = useState(true);
-  const [pageSize, setPageSize] = useState(20);
-  const [nextPageNo, setNextPageNo] = useState(0);
+  const { items: blockData, hasMore, fetchData, failed } = usePagedRows(useGridApi(selectedBlockSortOption));
 
-  //Get blocks data
-  useEffect(() => {
-    setBlockData([]);
-    setNextPageNo(0);
-    fetchInitial();
-  },[selectedBlockSortOption])
-
-  const fetchInitial = async () => {
-    let query_string = "/api/blocks?sort_by=" + selectedBlockSortOption + "&page_size=" + pageSize + "&page_number=0";
-    // console.log(query_string); // Query string for debugging - not visible in console
-    const response = await fetch(query_string);
-    const newBlocks = await response.json();
-
-    setBlockData(newBlocks);
-    setHasMore(newBlocks?.length > 0);
-    setNextPageNo(1);
-  }
-
-  const fetchData = async () => {
-    let query_string = "/api/blocks?sort_by=" + selectedBlockSortOption + "&page_size=" + pageSize + "&page_number=" + nextPageNo;
-    // console.log(query_string); // Query string for debugging - not visible in console
-    const response = await fetch(query_string);
-    const newBlockData = await response.json();
-
-    setBlockData([...blockData, ...newBlockData]);
-    setHasMore(newBlockData?.length > 0);
-    setNextPageNo(nextPageNo+1);
-  };
-
-  //block handlers
   const handleBlockSort = (column) => {
     if (column === blockSortColumn) {
       setBlockSortDescending(!blockSortDescending);
@@ -236,6 +203,7 @@ const BlockTable = () => {
           </DivRow>
         ))}
       </InfiniteScroll>
+      {failed && <p>Could not load more rows.</p>}
       {/* </ScrollContainer> */}
     </TableContainer>
   )

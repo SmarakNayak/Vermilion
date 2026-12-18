@@ -97,6 +97,7 @@ export const HorizontalTabContainer = styled.div`
 `;
 
 export const TabText = styled.div<{ isActive: boolean }>`
+  text-decoration: none;
   display: flex;
   padding: 0 4px 12px 4px;
   justify-content: center;

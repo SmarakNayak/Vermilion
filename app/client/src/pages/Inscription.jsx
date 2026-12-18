@@ -1,3 +1,7 @@
+import { useLoaderData } from "react-router";
+import { inscription as loadRoute } from "../navigation/loaders.server";
+export const loader = loadRoute;
+
 import { useParams } from 'react-router-dom';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import styled from 'styled-components';
@@ -29,11 +33,7 @@ import {
 } from '../components/Inscription/Layout';
 
 // Skeleton components
-import { 
-  LoadingSkeleton, 
-  CompactLoadingSkeleton, 
-  StatsSkeleton 
-} from '../components/Inscription/LoadingSkeleton';
+import { StatsSkeleton } from '../components/Inscription/LoadingSkeleton';
 
 // Other components
 import Gallery from '../components/Gallery';
@@ -91,12 +91,14 @@ const useSectionVisibility = (initialState) => {
 };
 
 // Custom hook for fetching inscription content
-const useInscriptionContent = (number) => {
+const useInscriptionContent = (number, metadata) => {
+  const directImage = metadata.content_type?.startsWith("image/") && !metadata.content_type.includes("svg");
+  const initialText = metadata.content_type?.startsWith("text/plain") ? metadata.text : null;
   const [state, setState] = useState({
     binaryContent: null,
-    blobUrl: null,
-    textContent: null,
-    contentType: null,
+    blobUrl: directImage ? "/api/inscription_number/" + number : null,
+    textContent: initialText,
+    contentType: directImage ? "image" : initialText ? "text" : null,
     modelUrl: null,
     isLoading: true
   });
@@ -211,7 +213,6 @@ const useInscriptionContent = (number) => {
             break;
           case "model/gltf+json":
             contentTypeCategory = "model";
-            setModelUrl(url);  // Set the modelUrl for 3D models
             break;
           default:
             contentTypeCategory = "unsupported";
@@ -235,7 +236,7 @@ const useInscriptionContent = (number) => {
       }
     };
 
-    if (number) {
+    if (number && !directImage) {
       fetchContent();
     }
   }, [number]);
@@ -268,6 +269,8 @@ const Inscription = () => {
     satributes: true
   });
   
+  const { metadata, address, edition, children, references } = useLoaderData();
+
   // Content state
   const { 
     binaryContent, 
@@ -275,25 +278,22 @@ const Inscription = () => {
     textContent, 
     contentType, 
     modelUrl 
-  } = useInscriptionContent(number);
+  } = useInscriptionContent(number, metadata);
   
-  // Metadata state
-  const [metadata, setMetadata] = useState(null);
-  const [editionNumber, setEditionNumber] = useState(null);
-  const [editionCount, setEditionCount] = useState(null);
-  const [address, setAddress] = useState(null);
-  const [shortId, setShortId] = useState(null);
-  const [shortAddress, setShortAddress] = useState(null);
-  const [prettySize, setPrettySize] = useState(null);
-  const [sha256, setSha256] = useState(null);
-  
+  const editionNumber = edition?.edition;
+  const editionCount = edition?.total;
+  const shortAddress = formatAddress(address?.address);
+  const size = shortenBytes(metadata.content_length || 0);
+  const prettySize = size.value + " " + size.unit;
+  const sha256 = metadata.sha256;
+
   // Relationship data
   const [parentsData, setParentsData] = useState([]);
   const [delegateData, setDelegateData] = useState(null);
   const [recursiveSubmodulesData, setRecursiveSubmodulesData] = useState([]);
   const [satributeEditions, setSatributeEditions] = useState(null);
-  const [referencedByData, setReferencedByData] = useState([]);
-  const [childrenInscriptions, setChildrenInscriptions] = useState([]);
+  const referencedByData = references;
+  const childrenInscriptions = children;
   const [similarInscriptions, setSimilarInscriptions] = useState(null);
   const [boosts, setBoosts] = useState(0);
   const [boostsList, setBoostsList] = useState([]);
@@ -310,16 +310,6 @@ const Inscription = () => {
   const [activeDot, setActiveDot] = useState(0);
   const [slideDirection, setSlideDirection] = useState(null); // Track slide direction
 
-  // Loading states for different data fetches
-  const [metadataLoading, setMetadataLoading] = useState(true);
-  const [addressLoading, setAddressLoading] = useState(true);
-  const [editionsLoading, setEditionsLoading] = useState(true);
-  const [relatedInscriptionsLoading, setRelatedInscriptionsLoading] = useState(true);
-  
-  // Compute overall loading state
-  // const isLoading = metadataLoading || addressLoading || editionsLoading || relatedInscriptionsLoading;
-  const isLoading = metadataLoading || addressLoading;
-  const dataLoading = editionsLoading || relatedInscriptionsLoading;
   const socialCountLoading = commentCountLoading || boostCountLoading;
 
   // State for managing copy action
@@ -327,77 +317,6 @@ const Inscription = () => {
   
   // 3D model reference
   const modelViewerRef = useRef(null);
-
-  // Fetch metadata
-  const fetchMetadata = useCallback(async () => {
-    try {
-      setMetadataLoading(true);
-      const response = await fetch(`/api/inscription_metadata_number/${number}`);
-      const json = await response.json();
-      
-      setMetadata(json);
-      
-      // Format and set derived metadata
-      if (json.id) {
-        setShortId(json.id.slice(0, 5) + "..." + json.id.slice(-5));
-      }
-      
-      if (json.content_length) {
-        const sizeInfo = shortenBytes(json.content_length);
-        setPrettySize(`${sizeInfo.value} ${sizeInfo.unit}`);
-      }
-      
-      if (json.sha256) {
-        setSha256(json.sha256);
-      }
-      
-      setMetadataLoading(false);
-    } catch (error) {
-      console.error("Error fetching metadata:", error);
-      setMetadataLoading(false);
-    }
-  }, [number]);
-  
-  // Fetch owner address
-  const fetchAddress = useCallback(async () => {
-    try {
-      setAddressLoading(true);
-      const response = await fetch(`/api/inscription_last_transfer_number/${number}`);
-      const json = await response.json();
-      setAddress(json);
-      
-      if (json.address) {
-        const address = json.address;
-        const shortAddress = address === "unbound" 
-          ? "unbound" 
-          : address.slice(0, 5) + "..." + address.slice(-5);
-        setShortAddress(shortAddress);
-      }
-      setAddressLoading(false);
-    } catch (error) {
-      console.error("Error fetching address:", error);
-      setAddressLoading(false);
-    }
-  }, [number]);
-  
-  // Fetch edition info
-  const fetchEditions = useCallback(async () => {
-    try {
-      setEditionsLoading(true);
-      setEditionNumber(null);
-      setEditionCount(null);
-      
-      const response = await fetch(`/api/inscription_edition_number/${number}`);
-      const json = await response.json();
-      
-      setEditionNumber(json.edition);
-      setEditionCount(json.total);
-      setEditionsLoading(false);
-    } catch (error) {
-      console.error("Error fetching editions:", error);
-      setEditionsLoading(false);
-    }
-  }, [number]);
 
   // Fetch boosts
   const fetchBoosts = useCallback(async () => {
@@ -519,13 +438,6 @@ const Inscription = () => {
     }
   }, [metadata]);
 
-  // Main data loading effect
-  useEffect(() => {
-    fetchMetadata();
-    fetchAddress();
-    fetchEditions();
-  }, [number, fetchMetadata, fetchAddress, fetchEditions]);
-
   // Fetch boosts and comments when metadata is available
   useEffect(() => {
     if (metadata) {
@@ -612,7 +524,6 @@ const Inscription = () => {
     
     const fetchRelatedInscriptions = async () => {
       try {
-        setRelatedInscriptionsLoading(true);
         // Fetch parents data
         if (metadata.parents?.length > 0) {
           const parentsPromises = metadata.parents.map(fetchInscriptionData);
@@ -633,22 +544,8 @@ const Inscription = () => {
           setRecursiveSubmodulesData(submodulesResults.filter(Boolean));
         }
         
-        // Fetch children inscriptions
-        if (metadata.number) {
-          const childrenResponse = await fetch(`/api/inscription_children_number/${metadata.number}`);
-          const childrenData = await childrenResponse.json();
-          setChildrenInscriptions(childrenData);
-        }
-        
-        // Fetch referenced by data
-        const referencedByResponse = await fetch(`/api/inscription_referenced_by_number/${number}`);
-        const referencedByData = await referencedByResponse.json();
-        setReferencedByData(referencedByData);
-        
-        setRelatedInscriptionsLoading(false);
       } catch (error) {
         console.error("Error fetching related inscriptions:", error);
-        setRelatedInscriptionsLoading(false);
       }
     };
 
@@ -657,7 +554,7 @@ const Inscription = () => {
 
   // Fetch satribute editions
   useEffect(() => {
-    if (!metadata?.number) return;
+    if (metadata?.number == null) return;
     
     const fetchSatributeEditions = async () => {
       try {
@@ -672,41 +569,6 @@ const Inscription = () => {
     fetchSatributeEditions();
   }, [metadata?.number]);
 
-  // Fetch referenced by data
-  useEffect(() => {
-    if (!metadata?.number) return;
-    
-    const fetchReferencedBy = async () => {
-      try {
-        const response = await fetch(`/api/inscription_referenced_by_number/${number}`);
-        const data = await response.json();
-        setReferencedByData(data);
-      } catch (error) {
-        console.error("Error fetching referenced by data:", error);
-      }
-    };
-  
-    fetchReferencedBy();
-  }, [metadata?.number, number]);
-  
-  // Fetch children inscriptions
-  useEffect(() => {
-    if (!metadata?.id) return;
-    
-    const fetchChildrenInscriptions = async () => {
-      try {
-        const response = await fetch(`/api/inscription_children/${metadata.id}`);
-        const data = await response.json();
-        setChildrenInscriptions(data);
-      } catch (error) {
-        console.error("Error fetching children inscriptions:", error);
-      }
-    };
-  
-    fetchChildrenInscriptions();
-  }, [metadata?.id]);
-
-  // Setup 3D model viewer when model URL is available
   useEffect(() => {
     if (contentType === 'model' && modelUrl && modelViewerRef.current) {
       // Configure model viewer properties
@@ -772,57 +634,6 @@ const Inscription = () => {
     setShowFolderOverlay((prev) => !prev);
   };
 
-  useEffect(() => {
-    // Reset state when navigating to a new inscription
-    setBoosts(0);
-    setBoostsList([]);
-    setBoostEdition(null);
-    setBoostsPage(0);
-    setHasMoreBoosts(true);
-    setIsBoostsLoading(false);
-    setBoostCountLoading(true);
-  
-    setCommentCount(0);
-    setCommentsList([]);
-    setHasMatchingComment(false);
-    setCommentContent(null);
-    setCommentCountLoading(true);
-  
-    setMetadata(null);
-    setEditionNumber(null);
-    setEditionCount(null);
-    setAddress(null);
-    setShortId(null);
-    setShortAddress(null);
-    setPrettySize(null);
-    setSha256(null);
-  
-    setParentsData([]);
-    setDelegateData(null);
-    setRecursiveSubmodulesData([]);
-    setSatributeEditions(null);
-    setReferencedByData([]);
-    setChildrenInscriptions([]);
-    setSimilarInscriptions(null);
-  
-    setActiveDot(0);
-    setSlideDirection(null);
-  
-    // Reset loading states
-    setMetadataLoading(true);
-    setAddressLoading(true);
-    setEditionsLoading(true);
-    setRelatedInscriptionsLoading(true);
-  
-    // Close all modals
-    setBoostsModalOpen(false);
-    setCommentsModalOpen(false);
-    setCheckoutModalOpen(false);
-  
-    // Reset scroll position
-    window.scrollTo(0, 0);
-  }, [number]);
-
   return (
     <>
       <MainContainer>
@@ -868,10 +679,7 @@ const Inscription = () => {
         </ContentContainer>
         
         <InfoContainer>
-          {isLoading ? (
-            <LoadingSkeleton />
-          ) : (
-            <>
+
               {/* Collection/Inscription Info */}
               <DataContainer info gapsize={'1rem'}>
                 <SectionPadding gap={'.75rem'}>
@@ -984,7 +792,6 @@ const Inscription = () => {
                   <SectionPadding>
                     <DetailsSection
                       metadata={metadata}
-                      shortId={shortId}
                       prettySize={prettySize}
                       address={address}
                       shortAddress={shortAddress}
@@ -1065,8 +872,6 @@ const Inscription = () => {
                   )}
                 </DataContainer>
               )}
-            </>
-          )}
         </InfoContainer>
       </MainContainer>
       

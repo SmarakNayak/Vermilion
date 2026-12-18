@@ -1,3 +1,12 @@
+import { useMemo } from "react";
+import { Schema } from "effect";
+import { useRouteAtom } from "../hooks/useRouteAtom";
+import { ProfileView } from "../../../shared/types/effectProfile";
+import { PlaylistTable, PlaylistInscriptionsWithMetadataSchema } from "../../../shared/types/playlist";
+import { useLoaderData } from "react-router";
+import { folder as loadRoute } from "../navigation/loaders.server";
+export const loader = loadRoute;
+
 import { useParams } from "react-router-dom";
 import PageContainer from "../components/layout/PageContainer";
 import { Atom, Result, useAtomValue, useAtomSet } from "@effect-atom/atom-react";
@@ -67,9 +76,19 @@ const ButtonWrapper = styled.div`
 
 const Folder = () => {
   const { folderId } = useParams<{ folderId: string }>();
-  const folder = useAtomValue(folderAtomFamily(folderId));
-  const folderInscriptions = useAtomValue(folderInscriptionsAtomFamily(folderId));
-  const userProfile = useAtomValue(profileFromFolderAtomFamily(folderId));
+  const data = useLoaderData<typeof loader>();
+  const initial = useMemo(() => ({
+    folder: Schema.decodeUnknownSync(PlaylistTable.json)(data.folder),
+    items: Schema.decodeUnknownSync(PlaylistInscriptionsWithMetadataSchema)(data.items),
+    owner: Schema.decodeUnknownOption(ProfileView.json)(data.owner),
+  }), [data]);
+  const folder = useRouteAtom(folderAtomFamily(folderId), initial.folder);
+  const folderInscriptions = useRouteAtom(folderInscriptionsAtomFamily(folderId), initial.items);
+  const owner = useMemo(() => {
+    const snapshot = Option.isSome(initial.owner) ? Result.success(initial.owner.value) : Result.initial();
+    return Atom.withServerValue(profileFromFolderAtomFamily(folderId), () => snapshot);
+  }, [folderId, initial]);
+  const userProfile = useAtomValue(owner);
   const auth = useAuth();
   const { copied, copy } = useCopy();
   const { isOpen: isEditModalOpen, open: openEditModal, close: closeEditModal } = useModal();
@@ -132,7 +151,7 @@ const Folder = () => {
             <HeaderContainer>
               <MainContentStack>
                 <InfoText>{'Bookmark Folder'}</InfoText>
-                <MainText>{folderData.playlist_name}</MainText>
+                <MainText as="h1">{folderData.playlist_name}</MainText>
                 {userProfile._tag === 'Success' ? (
                   <CreatedByContainer>
                     <InfoText>{'Created by'}</InfoText>
@@ -202,6 +221,7 @@ const Folder = () => {
                       <GridItemContainer
                         collection={entry.collection_name}
                         collection_symbol={entry.collection_symbol}
+                        content_type={entry.content_type}
                         content_length={entry.content_length}
                         id={entry.id}
                         is_boost={entry.delegate}

@@ -52,18 +52,19 @@ const contentReducer = (state: ContentState, action: ContentAction): ContentStat
 const GridItemContainer = (props: any) => {
   // we use a reducer to save re-renders
   // when they were separate states, it re-rendered on every setState call
+  const directImage = props.content_type?.startsWith("image/") && !props.content_type.includes("svg");
   const [contentState, dispatch] = useReducer(contentReducer, {
-    blobUrl: null,
+    blobUrl: directImage ? "/api/inscription_number/" + props.number : null,
     textContent: null,
-    rawContentType: null,
-    contentType: null,
+    rawContentType: props.content_type ?? null,
+    contentType: directImage ? "image" : null,
     modelUrl: null
   });
 
   const { blobUrl, textContent, rawContentType, contentType, modelUrl } = contentState;
 
   // state for display name
-  const displayName = props.item_name && props.item_name.trim() !== "" ? props.item_name : addCommas(props.number);
+  const displayName = typeof props.item_name === "string" && props.item_name.trim() !== "" ? props.item_name : addCommas(props.number);
 
   //Update content
   useEffect(() => {
@@ -197,8 +198,8 @@ const GridItemContainer = (props: any) => {
       });
     }
 
-    fetchContent();
-  },[props.number])
+    if (!directImage) fetchContent();
+  }, [props.number, directImage])
 
   const shouldApplySpace = props.isCollectionPage
   ? (props.numberVisibility && !props.rune && !props.is_boost && !props.is_child && !props.is_recursive && !(props.content_length > 2000000) && !(props.item_name?.length > 0))

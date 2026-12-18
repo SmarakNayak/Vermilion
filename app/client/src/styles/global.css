@@ -22,3 +22,14 @@ code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;
 }
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  background: white;
+}
+#root > main { width: 100%; }
+.pagination { display: flex; justify-content: center; gap: 1.5rem; padding: 1.5rem 0; }
+.route-error { text-align: center; padding: 3rem 0; }

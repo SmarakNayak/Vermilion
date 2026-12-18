@@ -15,6 +15,7 @@ on:
 jobs:
   Frontend-Deploy:
     runs-on: ubuntu-latest
+    concurrency: frontend-${{ github.event.inputs.hetzner_server }}
     environment: '${{ github.event.inputs.hetzner_server }}'
     steps:
       - name: Configure SSH
@@ -45,20 +46,28 @@ jobs:
             git clone -b ${{ github.ref_name }} https://github.com/SmarakNayak/Vermilion.git; 
           fi'
       
-      - name: Setup nginx config
-        run: |
-          ssh staging 'sudo cp Vermilion/nginx/server.conf /etc/nginx/conf.d/server.conf;' 
-          ssh staging 'sudo cp Vermilion/nginx/nginx.conf /etc/nginx/nginx.conf;'
-          ssh staging 'sudo rm -f /etc/nginx/sites-enabled/default;'
-        
       - name: Install bun
         run: ssh staging 'curl -fsSL https://bun.sh/install | bash;'
 
       - name: Build Frontend
-        run: ssh staging 'cd Vermilion/app/client; /home/ubuntu/.bun/bin/bun install; /home/ubuntu/.bun/bin/bun run build;'
-      
+        run: |
+          ssh staging 'set -e
+            . "$HOME/.nvm/nvm.sh"
+            nvm install 22
+            export PATH="$HOME/.bun/bin:$PATH"
+            cd Vermilion/app/client
+            bun install --frozen-lockfile
+            bun run check
+            bun run build
+            bun run test:ssr'
+
       - name: Setup Bun server
-        run: ssh staging 'cd Vermilion/app/server; /home/ubuntu/.bun/bin/bun install;'
+        run: |
+          ssh staging 'set -e
+            export PATH="$HOME/.bun/bin:$PATH"
+            cd Vermilion/app/server
+            bun install
+            bun test src/sitemaps.test.ts'
 
       # node-gyp is needed to build secp256k1
       # which is needed for bitcoinjs-message
@@ -70,26 +79,57 @@ jobs:
         run: ssh staging 'export PATH="/home/ubuntu/.nvm/versions/node/v20.4.0/bin:$PATH"; cd Vermilion/app/server/node_modules/bitcoinjs-message/node_modules/secp256k1/; /home/ubuntu/.bun/bin/node-gyp rebuild;'
 
      
-      - name: Configure Bun service
-        run: ssh staging 'sudo cp Vermilion/systemd/bun.service /etc/systemd/system/; sudo systemctl daemon-reload; sudo systemctl enable bun.service;'
-
-      # Each build is copied into its own release directory, then goes live by renaming a
-      # symlink, which is atomic. Copying over the live files left a gap where a new chunk was
-      # missing: nginx answered it with index.html and Cloudflare cached that as the chunk.
-      - name: Set up static files
+      - name: Configure services
         run: |
           ssh staging 'set -e
-            release=/var/www/vermilion/releases/$(date -u +%Y%m%d%H%M%S)-${{ github.sha }}
+            sudo cp Vermilion/systemd/{bun.service,vermilion-ssr.service,vermilion-sitemaps.service,vermilion-sitemaps.timer} /etc/systemd/system/
+            sudo systemctl daemon-reload
+            sudo systemctl enable bun.service vermilion-ssr.service vermilion-sitemaps.timer
+            sudo install -d -o ubuntu /var/www/vermilion/sitemaps'
+
+      # Keep the preceding chunks available while clients transition to the new server.
+      - name: Publish client assets and switch renderer
+        run: |
+          ssh staging 'set -e
+            cd /var/www/vermilion
+            release=$PWD/releases/$(date -u +%Y%m%d%H%M%S)-${{ github.sha }}
             sudo mkdir -p "$release"
-            sudo cp -r ~/Vermilion/app/client/dist/. "$release/"
-            sudo cp -r ~/Vermilion/app/client/public/. "$release/"
-            sudo ln -sfn "$release" /var/www/vermilion/current.new
-            sudo mv -T /var/www/vermilion/current.new /var/www/vermilion/current
-            # Keep the live release and the one before it
-            ls -1d /var/www/vermilion/releases/* | sort | head -n -2 | xargs -r sudo rm -rf'
-
-      - name: Restart nginx
-        run: ssh staging 'sudo systemctl is-active nginx.service && sudo systemctl restart nginx.service || sudo systemctl start nginx.service;'
-
-      - name: Restart bun
-        run: ssh staging 'sudo systemctl is-active bun.service && sudo systemctl restart bun.service || sudo systemctl start bun.service;'
+            # Keep both bundles and runtime dependencies together. Only build/client is public.
+            sudo cp -a --reflink=auto ~/Vermilion/app/client/{build,server.ts,package.json,node_modules} "$release/"
+            sudo cp ~/Vermilion/nginx/server.conf /etc/nginx/conf.d/server.conf
+            sudo cp ~/Vermilion/nginx/nginx.conf /etc/nginx/nginx.conf
+            sudo rm -f /etc/nginx/sites-enabled/default
+            sudo nginx -t
+            # The legacy vhost can serve anything under current until nginx reloads.
+            # Never point that link at a directory containing the renderer.
+            previous_release=
+            if test -L current-ssr; then
+              previous_release=$(readlink -f current-ssr)
+              sudo ln -sfn "$previous_release/build/client" previous
+            elif test -L current; then
+              previous_release=$(readlink -f current)
+              sudo ln -sfn "$previous_release" previous
+            fi
+            sudo ln -sfn "$release" current-ssr.new
+            sudo mv -T current-ssr.new current-ssr
+            if ! sudo systemctl restart vermilion-ssr.service ||
+               ! curl -fsS --max-time 10 --retry 10 --retry-connrefused -o /dev/null http://127.0.0.1:1084/privacy; then
+              if test -n "$previous_release" && test -f "$previous_release/server.ts"; then
+                sudo ln -sfn "$previous_release" current-ssr.new
+                sudo mv -T current-ssr.new current-ssr
+                sudo systemctl restart vermilion-ssr.service
+              else
+                sudo systemctl stop vermilion-ssr.service
+                sudo unlink current-ssr
+              fi
+              exit 1
+            fi
+            sudo systemctl reload-or-restart nginx.service
+            sudo systemctl restart bun.service
+            sudo systemctl restart vermilion-sitemaps.timer
+            # Retain the last working release even after a failed deployment.
+            for candidate in "$PWD"/releases/[0-9]*-*; do
+              if test -d "$candidate" && test "$candidate" != "$release" && test "$candidate" != "$previous_release"; then
+                sudo rm -rf -- "$candidate"
+              fi
+            done'
