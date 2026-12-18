@@ -73,8 +73,20 @@ jobs:
       - name: Configure Bun service
         run: ssh staging 'sudo cp Vermilion/systemd/bun.service /etc/systemd/system/; sudo systemctl daemon-reload; sudo systemctl enable bun.service;'
 
+      # Each build is copied into its own release directory, then goes live by renaming a
+      # symlink, which is atomic. Copying over the live files left a gap where a new chunk was
+      # missing: nginx answered it with index.html and Cloudflare cached that as the chunk.
       - name: Set up static files
-        run: ssh staging 'sudo rm -r /var/www/html/*; sudo cp -r ~/Vermilion/app/client/dist/. /var/www/html/; sudo cp -r ~/Vermilion/app/client/public/. /var/www/html/;'
+        run: |
+          ssh staging 'set -e
+            release=/var/www/vermilion/releases/$(date -u +%Y%m%d%H%M%S)-${{ github.sha }}
+            sudo mkdir -p "$release"
+            sudo cp -r ~/Vermilion/app/client/dist/. "$release/"
+            sudo cp -r ~/Vermilion/app/client/public/. "$release/"
+            sudo ln -sfn "$release" /var/www/vermilion/current.new
+            sudo mv -T /var/www/vermilion/current.new /var/www/vermilion/current
+            # Keep the live release and the one before it
+            ls -1d /var/www/vermilion/releases/* | sort | head -n -2 | xargs -r sudo rm -rf'
 
       - name: Restart nginx
         run: ssh staging 'sudo systemctl is-active nginx.service && sudo systemctl restart nginx.service || sudo systemctl start nginx.service;'
