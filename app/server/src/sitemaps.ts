@@ -1,5 +1,5 @@
 import type { SQL } from "bun";
-import { mkdir, rename } from "node:fs/promises";
+import { mkdir, readdir, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
 
 const site = "https://vermilion.place";
@@ -99,6 +99,11 @@ export async function generateSitemaps(sql: SQL, dir: string, rebuild = false) {
 
   await publish(join(dir, "sitemap.xml"), xml(index, true));
   await publish(statePath, String(last));
+
+  // Only retire the old mixed shards once the replacement index is live.
+  for (const name of await readdir(dir)) {
+    if (/^sitemap-ordinals-\d+\.xml\.gz$/.test(name)) await unlink(join(dir, name));
+  }
 }
 
 if (import.meta.main) {

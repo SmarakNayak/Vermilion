@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { SQL } from "bun";
@@ -53,12 +53,28 @@ test("keep the published index if the database has no inventory", async () => {
   expect(await index.text()).toBe(before);
 });
 
+test("a failed index write leaves legacy shards available to the previous index", async () => {
+  const old = "sitemap-ordinals-0.xml.gz";
+  const index = join(tmp, "sitemap.xml");
+  await Bun.write(index, old);
+  await Bun.write(join(tmp, old), Bun.gzipSync("legacy /sat/0"));
+  await mkdir(join(tmp, "sitemap.xml.tmp"));
+  await expect(generateSitemaps(database(1), tmp)).rejects.toThrow();
+  expect(await Bun.file(index).text()).toBe(old);
+  expect(await readShard("ordinals-0")).toContain("/sat/0");
+});
+
 test("exclude sat URLs and singletons, including when migrating old shards or changing totals", async () => {
   await Bun.write(join(tmp, ".last-range"), "2");
   await Bun.write(join(tmp, "sitemap-ordinals-0.xml.gz"), Bun.gzipSync("legacy /sat/0"));
+  await Bun.write(join(tmp, "sitemap-ordinals-123.xml.gz"), Bun.gzipSync("legacy /sat/1"));
+  await Bun.write(join(tmp, "sitemap-ordinals-backup.xml.gz"), "unrelated");
   const index = () => Bun.file(join(tmp, "sitemap.xml")).text();
   await generateSitemaps(database(40_000), tmp);
   expect(await index()).not.toContain("sitemap-ordinals-");
+  expect(await Bun.file(join(tmp, "sitemap-ordinals-0.xml.gz")).exists()).toBe(false);
+  expect(await Bun.file(join(tmp, "sitemap-ordinals-123.xml.gz")).exists()).toBe(false);
+  expect(await Bun.file(join(tmp, "sitemap-ordinals-backup.xml.gz")).exists()).toBe(true);
   expect(await index()).not.toContain("sitemap-edition-");
   expect(await readShard("inscriptions-0")).toContain("/inscription/0</loc>");
   for (const n of [0, 1, 2]) {
