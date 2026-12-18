@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Cause, Effect, Schema } from "effect";
 import { redirect, type LoaderFunctionArgs } from "react-router";
 import { addCommas } from "../utils/format";
 import { extractCollectionTitleFromMetadata } from "../utils/metadata";
@@ -224,10 +224,22 @@ export function inscription({ request, params }: LoaderFunctionArgs) {
 
 export function search({ request, params }: LoaderFunctionArgs) {
   const query = params.query;
-  return page(request, Effect.gen(function* () {
-    const items = query ? yield* read(api + "/search_api/search/" + parameter(query) + "?n=48").pipe(Effect.flatMap(decodeRows)) : [];
-    return { title: query ? "Search for " + query : "Search", items };
-  }), { noindex: !!query });
+  if (!query) return page(request, Effect.succeed({ title: "Search", items: [], searchError: null }));
+
+  // A failed search should leave the form available for another attempt.
+  const title = "Search for " + query;
+  return page(request, read(api + "/search_api/search/" + parameter(query) + "?n=48").pipe(
+    Effect.flatMap(decodeRows),
+    Effect.match({
+      onSuccess: items => ({ title, items, searchError: null }),
+      onFailure: error => ({
+        title, items: [],
+        searchError: Cause.isTimeoutException(error)
+          ? "Search took too long. Please try again."
+          : "Search is temporarily unavailable. Please try again."
+      })
+    })
+  ), { noindex: true });
 }
 
 export function address({ request, params }: LoaderFunctionArgs) {

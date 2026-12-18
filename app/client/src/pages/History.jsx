@@ -1,3 +1,4 @@
+import LocalTime from "../components/LocalTime";
 import { simple as loadRoute } from "../navigation/loaders.server";
 export const loader = loadRoute("Order history", true);
 
@@ -6,7 +7,7 @@ import { Link } from 'react-router-dom';
 import styled from 'styled-components';
 import { CheckIcon, ChevronUpDuoIcon, CopyIcon, QuestionIcon, SweepIcon } from '../components/common/Icon';
 import theme from '../styles/theme';
-import { copyText, formatAddress, formatTimestampMs, capitalizeFirstLetter } from '../utils';
+import { copyText, formatAddress, capitalizeFirstLetter } from '../utils';
 import useStore from '../store/zustand';
 import { NETWORKS } from '../wallet/networks';
 import SweepModal from '../components/modals/SweepModal';
@@ -142,7 +143,7 @@ const History = () => {
                     {row.type}
                   </TypeTag>
                 </DataCell>
-                <DataCell>{formatTimestampMs(row.timestamp)}</DataCell>
+                <DataCell><LocalTime milliseconds={row.timestamp} /></DataCell>
                 <DataCell>{row.boost_quantity}</DataCell>
                 <DataCell>
                   <StatusDot status={row.status} />

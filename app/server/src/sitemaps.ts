@@ -34,8 +34,8 @@ export async function generateSitemaps(sql: SQL, dir: string, rebuild = false) {
     index.push("/" + name);
   }
 
-  // One sequence range contains at most 45,000 URLs. Inscription numbers can be
-  // zero, negative, or non-contiguous. Re-read the two newest ranges on every run.
+  // Inscription-only shards use new names so old mixed shards cannot be reused.
+  // Keep zero and negative numbers. Re-read the two newest ranges on every run.
   const [head] = await sql`SELECT max(sequence_number) AS latest FROM ordinals`;
   if (head.latest == null) throw new Error("No inscriptions indexed");
   const last = Math.floor(Number(head.latest) / batch);
@@ -45,20 +45,18 @@ export async function generateSitemaps(sql: SQL, dir: string, rebuild = false) {
   // A large import can move the head several ranges. Never reuse a previously partial file.
   const reusable = Math.min(last, previous) - 1;
   for (let part = 0; part <= last; part++) {
-    const name = `sitemap-ordinals-${part}.xml.gz`;
+    const name = `sitemap-inscriptions-${part}.xml.gz`;
     if (!rebuild && part < reusable && await Bun.file(join(dir, name)).exists()) {
       index.push("/" + name);
       continue;
     }
     const records = await sql`
-      SELECT number, sat, sha256 FROM ordinals
+      SELECT number FROM ordinals
       WHERE sequence_number >= ${part * batch} AND sequence_number < ${(part + 1) * batch}
       ORDER BY sequence_number`;
     const paths = new Set<string>();
-    for (const { number, sat, sha256 } of records) {
+    for (const { number } of records) {
       if (number != null) paths.add("/inscription/" + number);
-      if (sat != null) paths.add("/sat/" + sat);
-      if (/^[a-f0-9]{64}$/.test(sha256)) paths.add("/edition/" + sha256);
     }
     await write(name, paths);
   }
@@ -75,6 +73,11 @@ export async function generateSitemaps(sql: SQL, dir: string, rebuild = false) {
       cursor = rows.at(-1)!.key;
     }
   }
+  // Totals change as copies arrive, including for hashes in otherwise immutable ranges.
+  // The primary key gives each duplicated hash a single entry across the entire index.
+  await catalog("edition", "", k => sql`SELECT sha256 AS key FROM editions_total
+    WHERE sha256 > ${k} AND total > 1 ORDER BY sha256 LIMIT ${batch}`,
+    ({ key }) => /^[a-f0-9]{64}$/.test(String(key)) ? ["/edition/" + key] : []);
   await catalog("block", -1, k => sql`SELECT block_number AS key FROM blockstats
     WHERE block_number > ${k} ORDER BY block_number LIMIT ${batch}`);
   await catalog("sat_block", -1, k => sql`SELECT DISTINCT block AS key FROM sat

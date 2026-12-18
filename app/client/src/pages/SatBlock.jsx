@@ -1,3 +1,4 @@
+import LocalTime from "../components/LocalTime";
 import { useLoaderData } from "react-router";
 import { useGridApi } from "../hooks/usePagedRows";
 import { block as loadRoute } from "../navigation/loaders.server";
@@ -34,7 +35,6 @@ import { BlockIcon } from '../components/common/Icon';
 import { 
   addCommas, 
   formatSatsString, 
-  formatTimestampMs, 
   shortenBytesString, 
 } from '../utils/format';
 
@@ -82,7 +82,7 @@ const SatBlock = () => {
             </ImageContainer>
             <Stack gap={'.5rem'}>
               <MainText as="h1">{addCommas(number)}</MainText>
-              <InfoText>Created {satBlockStats?.sat_block_timestamp ? formatTimestampMs(satBlockStats?.sat_block_timestamp) : ""}</InfoText>
+              <InfoText>Created <LocalTime milliseconds={satBlockStats?.sat_block_timestamp} /></InfoText>
             </Stack>
           </DetailsStack>
         </MainContentStack>

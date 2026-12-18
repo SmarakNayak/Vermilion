@@ -1,3 +1,4 @@
+import LocalTime from "../LocalTime";
 import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { Link } from 'react-router-dom';
@@ -72,16 +73,7 @@ const DetailsSection = ({ metadata, prettySize, address, shortAddress, onCopy })
         <InfoLabel>Clock Time</InfoLabel>
         <InfoData>
           <InfoText ismain>
-            {metadata?.timestamp 
-              ? new Date(metadata?.timestamp*1000).toLocaleString('en-US', { timeZone: 'UTC',
-                  day: "numeric", 
-                  month: "short", 
-                  year: "numeric", 
-                  hour: 'numeric', 
-                  minute: 'numeric', 
-                  hour12: true
-                }) 
-              : ""}
+            <LocalTime seconds={metadata?.timestamp} />
           </InfoText>
         </InfoData>
       </InfoRow>

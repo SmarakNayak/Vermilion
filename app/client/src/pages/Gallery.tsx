@@ -1,3 +1,4 @@
+import LocalTime from "../components/LocalTime";
 import { useGallerySeed } from "../hooks/useGallerySeed";
 import { useMemo } from "react";
 import { useLoaderData } from "react-router";
@@ -43,7 +44,6 @@ import {
   addCommas,
   formatSatsString,
   shortenBytesString,
-  shortenDate
 } from '../utils/format';
 
 // Effect and atoms imports
@@ -197,7 +197,7 @@ const Gallery = () => {
                     <MainText as="h1">
                       {extractCollectionTitleFromMetadata(galleryMetadata.on_chain_metadata) || 'Gallery ' + addCommas(galleryMetadata.number)}
                     </MainText>
-                    <InfoText>{artistText(galleryMetadata.on_chain_metadata)}Gallery inscribed {shortenDate(gallerySummary.gallery_inscribed_date)}</InfoText>
+                    <InfoText>{artistText(galleryMetadata.on_chain_metadata)}Gallery inscribed <LocalTime seconds={gallerySummary.gallery_inscribed_date} dateOnly /></InfoText>
                   </Stack>
                 </DetailsStack>
               </MainContentStack>

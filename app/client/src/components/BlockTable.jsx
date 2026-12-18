@@ -1,3 +1,4 @@
+import LocalTime from "./LocalTime";
 import { useGridApi, usePagedRows } from "../hooks/usePagedRows";
  import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
@@ -5,7 +6,7 @@ import InfiniteScroll from 'react-infinite-scroll-component';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Link } from 'react-router-dom';
 import { ArrowDownIcon, ArrowUpIcon, BlockIcon, ChevronVerticalIcon } from './common/Icon';
-import { addCommas, formatSats, formatTimestampMs, shortenBytes } from '../utils/format'
+import { addCommas, formatSats, shortenBytes } from '../utils/format'
 import InscriptionIcon from './InscriptionIcon';
 import Spinner from './Spinner';
 import theme from '../styles/theme';
@@ -142,7 +143,7 @@ const BlockTable = () => {
             </DivCell>
             <DivCell>
               <DataWrapper>
-                {row?.block_timestamp ? formatTimestampMs(row.block_timestamp) : ""}
+                <LocalTime milliseconds={row?.block_timestamp} />
               </DataWrapper>
             </DivCell>
             <DivCell>

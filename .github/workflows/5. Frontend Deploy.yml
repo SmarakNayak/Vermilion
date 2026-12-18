@@ -49,36 +49,27 @@ jobs:
       - name: Install bun
         run: ssh staging 'curl -fsSL https://bun.sh/install | bash;'
 
-      - name: Build Frontend
+      - name: Build and test frontend and server dependencies
         run: |
           ssh staging 'set -e
             . "$HOME/.nvm/nvm.sh"
-            nvm install 22
+            cd Vermilion/app
+            # Use app/.nvmrc for both Vite and the native secp256k1 build.
+            nvm install
             export PATH="$HOME/.bun/bin:$PATH"
-            cd Vermilion/app/client
+            cd client
             bun install --frozen-lockfile
             bun run check
             bun run build
-            bun run test:ssr'
+            bun run test:ssr
 
-      - name: Setup Bun server
-        run: |
-          ssh staging 'set -e
-            export PATH="$HOME/.bun/bin:$PATH"
-            cd Vermilion/app/server
+            cd ../server
             bun install
-            bun test src/sitemaps.test.ts'
+            bun test src/sitemaps.test.ts src/frontendDeploy.test.ts
+            bun install -g node-gyp@11.3.0
+            cd node_modules/bitcoinjs-message/node_modules/secp256k1
+            node-gyp rebuild'
 
-      # node-gyp is needed to build secp256k1
-      # which is needed for bitcoinjs-message
-      # which is needed for bip322-js
-      - name: Install node-gyp
-        run: ssh staging '/home/ubuntu/.bun/bin/bun install -g node-gyp@11.3.0;'
-      
-      - name: Build secp256k1
-        run: ssh staging 'export PATH="/home/ubuntu/.nvm/versions/node/v20.4.0/bin:$PATH"; cd Vermilion/app/server/node_modules/bitcoinjs-message/node_modules/secp256k1/; /home/ubuntu/.bun/bin/node-gyp rebuild;'
-
-     
       - name: Configure services
         run: |
           ssh staging 'set -e
@@ -96,10 +87,6 @@ jobs:
             sudo mkdir -p "$release"
             # Keep both bundles and runtime dependencies together. Only build/client is public.
             sudo cp -a --reflink=auto ~/Vermilion/app/client/{build,server.ts,package.json,node_modules} "$release/"
-            sudo cp ~/Vermilion/nginx/server.conf /etc/nginx/conf.d/server.conf
-            sudo cp ~/Vermilion/nginx/nginx.conf /etc/nginx/nginx.conf
-            sudo rm -f /etc/nginx/sites-enabled/default
-            sudo nginx -t
             # The legacy vhost can serve anything under current until nginx reloads.
             # Never point that link at a directory containing the renderer.
             previous_release=
@@ -124,9 +111,14 @@ jobs:
               fi
               exit 1
             fi
+            # A failed renderer must leave the live nginx files untouched.
+            sudo cp ~/Vermilion/nginx/server.conf /etc/nginx/conf.d/server.conf
+            sudo cp ~/Vermilion/nginx/nginx.conf /etc/nginx/nginx.conf
+            sudo rm -f /etc/nginx/sites-enabled/default
+            sudo nginx -t
             sudo systemctl reload-or-restart nginx.service
             sudo systemctl restart bun.service
-            sudo systemctl restart vermilion-sitemaps.timer
+            sudo systemctl start vermilion-sitemaps.timer
             # Retain the last working release even after a failed deployment.
             for candidate in "$PWD"/releases/[0-9]*-*; do
               if test -d "$candidate" && test "$candidate" != "$release" && test "$candidate" != "$previous_release"; then

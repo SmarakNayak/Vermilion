@@ -24,6 +24,13 @@ const api = Bun.serve({
   fetch(request) {
     requests.push(request);
     const { pathname, searchParams } = new URL(request.url);
+    if (pathname === "/search_api/search/slow") {
+      return new Promise<Response>(resolve => {
+        request.signal.addEventListener("abort", () => resolve(new Response(null, { status: 499 })), { once: true });
+      });
+    }
+    if (pathname === "/search_api/search/unavailable") return new Response(null, { status: 503 });
+    if (pathname === "/search_api/search/cats") return Response.json([record(0)]);
     if (pathname === "/api/inscription_metadata_number/404") return new Response(null, { status: 404 });
     if (pathname === "/api/inscription_metadata_number/500") return new Response(null, { status: 500 });
     if (pathname.startsWith("/api/inscription_metadata_number/")) {
@@ -86,6 +93,7 @@ test("concurrent pages keep their data, styles and canonical URLs separate", asy
     expect(page).toContain(`href="https://vermilion.place/inscription/${number}"`);
     expect(page).toContain("https://vermilion.place/bun/inscription_card/" + id);
     expect(page).toContain("image/png");
+    expect(page).toMatch(/<time datetime="2022-12-14T20:32:00.000Z">Dec 14, 2022, 8:32 PM<\/time>/i);
     expect(page).toContain('href="/sat/12345"');
     expect(page).toContain('href="/block/767430"');
     expect(page).toContain('href="/inscription/' + parent + '"');
@@ -119,6 +127,37 @@ test("private routes and arbitrary searches stay out of the index", async () => 
   expect(await html("/privacy")).toContain("Privacy Policy");
   expect(await html("/terms")).toContain("Terms and Conditions");
 });
+
+test("error documents keep the top bar, while legal pages keep their standalone layout", async () => {
+  for (const path of ["/bad", "/inscription/404", "/inscription/500"]) {
+    const response = await get(path);
+    const page = (await response.text()).split("</header>")[0]!;
+    expect(page).toContain("<header");
+    expect(page).toContain('href="/explore/inscriptions"');
+    expect(page).toContain('href="/discover"');
+  }
+  expect(await html("/privacy")).not.toContain("<header");
+});
+
+test("search results and upstream errors render inside the search page", async () => {
+  expect(await html("/search/cats")).toContain('href="/inscription/0"');
+  const page = await html("/search/unavailable");
+  expect(page).toContain('value="unavailable"');
+  expect(page).toContain('role="alert"');
+  expect(page).toContain("Search is temporarily unavailable.");
+});
+
+test("an eight-second search timeout keeps the query, controls and private response", async () => {
+  const response = await get("/search/slow");
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  const page = await response.text();
+  expect(page).toContain('name="robots" content="noindex"');
+  expect(page).toContain('value="slow"');
+  expect(page).toContain('type="file"');
+  expect(page).toContain("Search took too long. Please try again.");
+  expect(page).not.toContain("Unable to load this page");
+}, 12_000);
 
 test("unknown records, invalid paths, missing assets and upstream failures have accurate statuses", async () => {
   for (const path of ["/bad", "/inscription/not-a-number", "/inscription/404", "/explore/blocks?page=0", "/assets/missing.js"]) {
@@ -157,3 +196,38 @@ test("robots and the preview sitemap expose the archive", async () => {
   expect(await (await get("/robots.txt")).text()).toContain("Sitemap: https://vermilion.place/sitemap.xml");
   expect(await (await get("/sitemap.xml")).text()).toContain("/explore/inscriptions</loc>");
 });
+
+test.skipIf(!process.env.CHROMIUM_PATH)("hydration localizes times and leaves search usable after a failure", async () => {
+  const { chromium } = await import("playwright-core");
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH! });
+  const site = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: respond });
+  try {
+    const page = await browser.newPage({ locale: "en-US", timezoneId: "Asia/Tokyo" });
+    page.setDefaultTimeout(5000);
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.route("**/*", route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== site.url.origin) return route.fulfill({ body: "", contentType: "application/javascript" });
+      if (/^\/(api|bun|effect|search_api)\//.test(url.pathname)) return route.fulfill({ json: [] });
+      return route.continue();
+    });
+
+    await page.goto(site.url.origin + "/inscription/0");
+    await page.getByText("Dec 15, 2022, 5:32 AM", { exact: true }).waitFor();
+    expect(await page.locator("main time").first().getAttribute("datetime")).toBe("2022-12-14T20:32:00.000Z");
+
+    await page.goto(site.url.origin + "/search/unavailable");
+    await page.waitForFunction(() => "__reactRouterDataRouter" in window);
+    await page.getByRole("alert").filter({ hasText: "Search is temporarily unavailable" }).waitFor();
+    const input = page.locator("main input[type=text]");
+    await input.fill("cats");
+    await input.press("Enter");
+    await page.locator('main a[href="/inscription/0"]').first().waitFor();
+    expect(await page.getByRole("alert").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+    site.stop(true);
+  }
+}, 20_000);

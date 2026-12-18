@@ -1,10 +1,11 @@
+import LocalTime from "./LocalTime";
 import { useGridApi, usePagedRows } from "../hooks/usePagedRows";
 import React, { useState, useEffect } from 'react';
 import styled from 'styled-components';
 import InfiniteScroll from 'react-infinite-scroll-component';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ArrowDownIcon, ArrowUpIcon, ChevronVerticalIcon, ImageIcon } from './common/Icon';
-import { addCommas, formatSats, shortenDate, shortenRange } from '../utils/format';
+import { addCommas, formatSats, shortenRange } from '../utils/format';
 import { Link } from 'react-router-dom';
 import InscriptionIcon from './InscriptionIcon';
 import Spinner from './Spinner';
@@ -173,12 +174,12 @@ const OnChainCollectionsTable = () => {
             </DivCell>
             <DivCell>
               <DataWrapper>
-                {row?.first_inscribed_date ? shortenDate(row.first_inscribed_date) : ""}
+                <LocalTime seconds={row?.first_inscribed_date} dateOnly />
               </DataWrapper>
             </DivCell>
             <DivCell>
               <DataWrapper>
-                {row?.last_inscribed_date ? shortenDate(row.last_inscribed_date) : ""}
+                <LocalTime seconds={row?.last_inscribed_date} dateOnly />
               </DataWrapper>
             </DivCell>
             <DivCell>

@@ -1,3 +1,4 @@
+import LocalTime from "../components/LocalTime";
 import { useLoaderData } from "react-router";
 import { useGridApi } from "../hooks/usePagedRows";
 import { collection as loadRoute } from "../navigation/loaders.server";
@@ -38,7 +39,6 @@ import { TwitterIcon, DiscordIcon, WebIcon } from '../components/common/Icon';
 // import utils
 import { 
   addCommas, 
-  shortenDate, 
   formatSatsString, 
   shortenBytesString 
 } from '../utils/format';
@@ -91,7 +91,7 @@ const Collection = () => {
             </ImageContainer>
             <Stack gap={'.5rem'}>
               <MainText as="h1">{collectionSummary?.name}</MainText>
-              <InfoText>Created {collectionSummary?.first_inscribed_date ? shortenDate(collectionSummary.first_inscribed_date) : ""}</InfoText>
+              <InfoText>Created <LocalTime seconds={collectionSummary?.first_inscribed_date} dateOnly /></InfoText>
             </Stack>
           </DetailsStack>
         </MainContentStack>

@@ -1,3 +1,4 @@
+import LocalTime from "../components/LocalTime";
 import { useLoaderData } from "react-router";
 import { sat as loadRoute } from "../navigation/loaders.server";
 export const loader = loadRoute;
@@ -33,7 +34,6 @@ import { CoinIcon } from '../components/common/Icon';
 import { 
   addCommas, 
   formatSatsString, 
-  formatTimestampMs, 
   shortenBytesString, 
 } from '../utils/format';
 
@@ -86,7 +86,7 @@ const Sat = () => {
             </ImageContainer>
             <Stack gap={'.5rem'}>
               <MainText as="h1">{addCommas(sat)}</MainText>
-              <InfoText>Created {metadata?.timestamp ? formatTimestampMs(metadata.timestamp * 1000) : ""}</InfoText>
+              <InfoText>Created <LocalTime seconds={metadata?.timestamp} /></InfoText>
             </Stack>
           </DetailsStack>
         </MainContentStack>

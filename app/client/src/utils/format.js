@@ -110,8 +110,9 @@ export const formatEditionRange = (num) => {
 
 // Formats millisecond timestamp into human readable date/time
 
-export const formatTimestampMs = (timestamp) => {
-  return new Date(timestamp).toLocaleString('en-US', { timeZone: 'UTC',
+export const formatTimestampMs = (timestamp, timeZone) => {
+  return new Date(timestamp).toLocaleString(timeZone ? 'en-US' : undefined, {
+    timeZone,
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -129,9 +130,10 @@ export const formatTimestampSecs = (timestamp) => {
 
 // Formats timestamp into short date format
 
-export const shortenDate = (timestamp) => {
+export const shortenDate = (timestamp, timeZone) => {
   const date = new Date(timestamp * 1000);
-  return date.toLocaleDateString('en-US', { timeZone: 'UTC',
+  return date.toLocaleDateString('en-US', {
+    timeZone,
     month: 'short', 
     day: 'numeric', 
     year: 'numeric' 

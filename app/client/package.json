@@ -50,6 +50,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "babel-plugin-styled-components": "2.4.0",
+    "playwright-core": "1.66.1",
     "vite": "7.3.8",
     "vite-plugin-node-polyfills": "0.28.0"
   },

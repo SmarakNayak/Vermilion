@@ -1,3 +1,4 @@
+import LocalTime from "../components/LocalTime";
 import { useLoaderData } from "react-router";
 import { useGridApi } from "../hooks/usePagedRows";
 import { onChain as loadRoute } from "../navigation/loaders.server";
@@ -37,9 +38,7 @@ import {
   addCommas,
   formatAddress,
   formatSatsString,
-  formatTimestampMs,
   shortenBytesString,
-  shortenDate
 } from '../utils/format';
 import { extractArtistFromMetadata, extractCollectionTitleFromMetadata } from '../utils/metadata';
 import { ChevronRightSmallIcon } from '../components/common/Icon/icons/ChevronRightSmallIcon';
@@ -102,7 +101,7 @@ const OnChainCollection = () => {
               <MainText as="h1">
                 {extractCollectionTitleFromMetadata(inscriptionMetadata?.on_chain_metadata) || `Collection of ${metadata?.parent_numbers ? metadata.parent_numbers.map((num: number) => addCommas(num)).join(' • ') : ''}`}
               </MainText>
-              <InfoText>{artistText(inscriptionMetadata?.on_chain_metadata)}First Inscribed {shortenDate(metadata?.first_inscribed_date)} • Last Inscribed {shortenDate(metadata?.last_inscribed_date)}</InfoText>
+              <InfoText>{artistText(inscriptionMetadata?.on_chain_metadata)}First Inscribed <LocalTime seconds={metadata?.first_inscribed_date} dateOnly /> • Last Inscribed <LocalTime seconds={metadata?.last_inscribed_date} dateOnly /></InfoText>
             </Stack>
           </DetailsStack>
         </MainContentStack>

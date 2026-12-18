@@ -21,11 +21,11 @@ const Search = () => {
   const { state } = useLocation();
   const navigation = useNavigation();
   const navigate = useNavigate();
-  const { items } = useLoaderData();
+  const { items, searchError } = useLoaderData();
   const [numberVisibility, setNumberVisibility] = useState(true);
   const [inscriptionList, setInscriptionList] = useState(items);
   const [searchInput, setSearchInput] = useState(query ?? "");
-  const [isError, setIsError] = useState(false);
+  const [error, setError] = useState(searchError);
   const [imageName, setImageName] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [zoomGrid, setZoomGrid] = useState(true);
@@ -41,14 +41,14 @@ const Search = () => {
     setImageName(state?.imageSearch?.name ?? null);
     setInscriptionList(state?.imageSearch?.items ?? items);
     setSearchInput(query ?? "");
-    setIsError(false);
+    setError(searchError);
     return () => upload.current?.abort();
-  }, [state, items, query]);
+  }, [state, items, query, searchError]);
 
   const submitSearch = (term) => {
-    if (!term.trim()) return setIsError(true);
+    if (!term.trim()) return setError("Enter a search term.");
     upload.current?.abort();
-    setIsError(false);
+    setError(null);
     navigate("/search/" + encodeURIComponent(term.trim()));
   };
 
@@ -60,7 +60,7 @@ const Search = () => {
     const controller = new AbortController();
     upload.current = controller;
     setUploading(true);
-    setIsError(false);
+    setError(null);
     try {
       const response = await fetch("/search_api/search_by_image?n=48", {
         method: "POST", body: file, signal: controller.signal
@@ -72,7 +72,7 @@ const Search = () => {
         navigate("/search", { state: { imageSearch: { name: file.name, items: matches } } });
       }
     } catch {
-      if (!controller.signal.aborted) setIsError(true);
+      if (!controller.signal.aborted) setError("Image search failed. Please try again.");
     } finally {
       if (upload.current === controller) setUploading(false);
     }
@@ -130,10 +130,10 @@ const Search = () => {
               type='text'
               onChange={event => {
                 setSearchInput(event.target.value);
-                setIsError(false);
+                setError(null);
               }}
               value={searchInput}
-              isError={isError}
+              isError={!!error}
             />
           </form>
         </SearchContainer>
@@ -177,13 +177,13 @@ const Search = () => {
         </RowContainer>
       )}
       
-      {isError && (
+      {error && !isLoading && (
         <RowContainer style={{justifyContent: 'center'}}>
-          <ErrorMessage>Error: please try a different search</ErrorMessage>
+          <ErrorMessage role="alert">{error}</ErrorMessage>
         </RowContainer>
       )}
       
-      {!isLoading && !isError && inscriptionList.length > 0 && (
+      {!isLoading && !error && inscriptionList.length > 0 && (
         <>
           <RowContainer style={{justifyContent: 'flex-start', alignItems: 'center', margin: '0.5rem 0'}}>
             <Stack horizontal={true} center={true} style={{gap: '.5rem', flexWrap: 'wrap'}}>

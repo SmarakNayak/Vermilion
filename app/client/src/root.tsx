@@ -31,7 +31,7 @@ export function Layout({ children }: { children: ReactNode }) {
     </head>
     <body>
       <StyleSheetManager shouldForwardProp={(name, target) => name !== "isActive" && (typeof target !== "string" || isPropValid(name))}>
-        <div id="root">{children}</div>
+        <div id="root"><Shell>{children}</Shell></div>
       </StyleSheetManager>
       <ScrollRestoration />
       <Scripts />
@@ -39,9 +39,8 @@ export function Layout({ children }: { children: ReactNode }) {
   </html>;
 }
 
-export default function App() {
+function Shell({ children }: { children: ReactNode }) {
   const location = useLocation();
-  const page = useMatches().at(-1)?.data as PageInfo;
   const legal = ["/privacy", "/terms"].includes(location.pathname);
   useEffect(() => {
     void useStore.persist?.rehydrate();
@@ -51,16 +50,24 @@ export default function App() {
     <ThemeProvider theme={theme}>
       <PostHogProvider apiKey="phc_kjp6iXdDozXqygUNEMlUjLckwOcHvewazUvCOU05Ng9" options={options}>
         <PostHogPageView />
-        <DocumentMeta page={page} />
         {!legal && <TopBar />}
-        <main key={location.pathname + location.search}>
-          <Outlet />
-          <Pagination page={page} />
-        </main>
+        {children}
         <Toaster />
       </PostHogProvider>
     </ThemeProvider>
   );
+}
+
+export default function App() {
+  const location = useLocation();
+  const page = useMatches().at(-1)?.data as PageInfo;
+  return <>
+    <DocumentMeta page={page} />
+    <main key={location.pathname + location.search}>
+      <Outlet />
+      <Pagination page={page} />
+    </main>
+  </>;
 }
 
 export function ErrorBoundary() {
