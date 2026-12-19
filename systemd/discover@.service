@@ -1,0 +1,23 @@
+# One Discover service per instance: moderation, visual, audio or text (discover@text.service).
+# Each runs from its own venv, since the models pin different library versions.
+[Unit]
+Description=Vermilion Discover %i service
+StartLimitIntervalSec=30
+StartLimitBurst=10
+
+[Service]
+Type=simple
+User=ubuntu
+Environment="PATH=/home/ubuntu/Vermilion-Discover/venvs/%i/bin"
+Environment="PYTHONUNBUFFERED=TRUE"
+Environment="DISCOVER_CONFIG_PATH=/home/ubuntu/ord.yaml"
+Environment="DISCOVER_SERVICE=%i"
+ExecStart=/home/ubuntu/Vermilion-Discover/venvs/%i/bin/python main.py
+WorkingDirectory=/home/ubuntu/Vermilion-Discover
+Restart=always
+RestartSec=30
+KillSignal=SIGINT
+TimeoutStopSec=1200
+
+[Install]
+WantedBy=multi-user.target

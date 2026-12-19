@@ -34,27 +34,42 @@ jobs:
           SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
           SSH_HOST: ${{ vars.SERVER_HOST }}
 
-      - name: Stop the server if running
+      # Discover runs one service per modality, plus moderation, each from its own venv because the
+      # models pin different library versions. Vermilion-Discover/services.py lists them.
+      - name: Stop the services if running
         run: |
-          ssh staging 'sudo systemctl is-active discover.service && sudo systemctl stop discover.service || echo "discover not running";'    
+          ssh staging 'sudo systemctl stop "discover@*.service" discover.service 2>/dev/null || echo "discover not running"'
 
       - name: Check out the new code from Github
         run: |
-          ssh staging 'git -C Vermilion remote set-url origin https://github.com/SmarakNayak/Vermilion.git 2>/dev/null; git -C Vermilion fetch && git -C Vermilion reset --hard origin/main || git clone https://github.com/SmarakNayak/Vermilion.git'
-          ssh staging 'git -C Vermilion-Discover remote set-url origin https://github.com/SmarakNayak/Vermilion-Discover.git 2>/dev/null; git -C Vermilion-Discover fetch && git -C Vermilion-Discover reset --hard origin/main || git clone https://github.com/SmarakNayak/Vermilion-Discover.git'
-        
+          ssh staging 'git -C Vermilion remote set-url origin https://github.com/SmarakNayak/Vermilion.git 2>/dev/null; git -C Vermilion fetch && git -C Vermilion checkout ${{ github.ref_name }} && git -C Vermilion reset --hard origin/${{ github.ref_name }} || git clone -b ${{ github.ref_name }} https://github.com/SmarakNayak/Vermilion.git'
+          ssh staging 'git -C Vermilion-Discover remote set-url origin https://github.com/SmarakNayak/Vermilion-Discover.git 2>/dev/null; git -C Vermilion-Discover fetch && git -C Vermilion-Discover checkout ${{ github.ref_name }} && git -C Vermilion-Discover reset --hard origin/${{ github.ref_name }} || git clone -b ${{ github.ref_name }} https://github.com/SmarakNayak/Vermilion-Discover.git'
+
       - name: Get python dependencies
         run: |
-          ssh staging 'sudo apt-get install -y python3-venv'
-          ssh staging 'cd Vermilion-Discover; python3 -m venv venv;'
-          ssh staging 'cd Vermilion-Discover; source venv/bin/activate; python3 -m pip install -r requirements.txt'
-          
+          ssh staging 'set -e
+            sudo apt-get install -y python3-venv
+            cd Vermilion-Discover
+            for service in $(python3 services.py); do
+              python3 -m venv "venvs/$service"
+              "venvs/$service/bin/python" -m pip install -r "requirements/$service.txt"
+            done'
+
       - name: Set up systemd services
-        run: ssh staging 'sudo cp Vermilion/systemd/discover.service /etc/systemd/system/discover.service; sudo systemctl daemon-reload;' 
+        run: |
+          ssh staging 'set -e
+            # Replaced by one discover@ instance per service
+            sudo systemctl disable discover.service 2>/dev/null || true
+            sudo rm -f /etc/systemd/system/discover.service
+            rm -rf Vermilion-Discover/venv
+            sudo cp Vermilion/systemd/discover@.service /etc/systemd/system/
+            sudo systemctl daemon-reload
+            for service in $(python3 Vermilion-Discover/services.py); do sudo systemctl enable "discover@$service.service"; done'
 
       - name: Setup cluster cronjob
         run: ssh staging 'crontab /home/ubuntu/Vermilion/Cronjobs/Vermilion.cron'
-      
-      - name: Start the app
+
+      - name: Start the services
         if: ${{ always() }}
-        run: ssh staging 'sudo systemctl start discover.service;'
+        run: |
+          ssh staging 'for service in $(python3 Vermilion-Discover/services.py); do sudo systemctl start "discover@$service.service"; done'

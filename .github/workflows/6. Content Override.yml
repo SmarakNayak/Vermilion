@@ -35,13 +35,8 @@ jobs:
           SSH_HOST: ${{ vars.SERVER_HOST }}
 
       - name: Check out the new code from Github
-        run: ssh staging 'git -C Vermilion-Discover remote set-url origin https://github.com/SmarakNayak/Vermilion-Discover.git 2>/dev/null; git -C Vermilion-Discover fetch && git -C Vermilion-Discover reset --hard origin/main || git clone https://github.com/SmarakNayak/Vermilion-Discover.git' # This pulls if directory exists, otherwise clones
+        run: ssh staging 'git -C Vermilion-Discover remote set-url origin https://github.com/SmarakNayak/Vermilion-Discover.git 2>/dev/null; git -C Vermilion-Discover fetch && git -C Vermilion-Discover checkout ${{ github.ref_name }} && git -C Vermilion-Discover reset --hard origin/${{ github.ref_name }} || git clone -b ${{ github.ref_name }} https://github.com/SmarakNayak/Vermilion-Discover.git' # This pulls if directory exists, otherwise clones
 
-      - name: Get python dependencies
-        run: |
-          ssh staging 'sudo apt-get install -y python3-venv'
-          ssh staging 'cd Vermilion-Discover; python3 -m venv venv;'
-          ssh staging 'cd Vermilion-Discover; source venv/bin/activate; python3 -m pip install -r requirements.txt'
-
+      # Uses the moderation service's venv, which the Discover Deploy workflow installs
       - name: Run the override script
-        run: ssh staging 'cd Vermilion-Discover; source venv/bin/activate; export DISCOVER_CONFIG_PATH=/home/ubuntu/ord.yaml; python3 override.py;'
+        run: ssh staging 'cd Vermilion-Discover; DISCOVER_CONFIG_PATH=/home/ubuntu/ord.yaml venvs/moderation/bin/python override.py'
